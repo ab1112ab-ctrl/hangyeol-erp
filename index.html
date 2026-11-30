@@ -489,8 +489,8 @@ async function mailSend(){
 let PARTNERS=[],PL=[];
 function loadPartners(){google.script.run.withSuccessHandler(l=>{PARTNERS=l||[];renderPartners();}).mobileGetPartners();}
 function renderPartners(){const q=($('pq2')||{}).value||'';
-  const l=PL=PARTNERS.filter(p=>!q||hasText(p[0],q)||hasText(p[1]+p[2]+p[3]+(p[6]||'')+(p[7]||''),q)).slice(0,60);
-  $('pt-n').textContent=`${l.length}곳`;
+  const l=PL=PARTNERS.filter(p=>!q||hasText(p[0],q)||hasText(p[1]+p[2]+p[3]+(p[6]||'')+(p[7]||''),q));  // 11/30: 예전엔 60곳까지만 보여 '60곳'으로 나왔음 → 전부
+  $('pt-n').textContent=q?`${l.length}곳 / 전체 ${PARTNERS.length}곳`:`${l.length}곳`;
   $('plist').innerHTML=l.map((p,i)=>`<div class="row" style="align-items:flex-start"><button class="btn" style="order:2;padding:6px 9px" onclick="noteP(${i})">📧</button><div class="m">
       <div class="n">${esc(p[0])}</div>
       <div class="d">${esc(p[1])} · ${esc(p[2])}</div>${p[6]||p[7]?`<div class="d" style="white-space:normal">🏭 ${esc(p[6]||'')}${p[6]&&p[7]?' · ':''}${esc(p[7]||'')}</div>`:''}
