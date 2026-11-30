@@ -53,7 +53,7 @@ svg text{font-size:11px;fill:var(--muted)}
 .fl{display:block;font-size:12px;color:var(--sub);font-weight:600;margin-bottom:10px}
 .fl input,.it input{display:block;width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);margin-top:4px}
 .it{display:grid;grid-template-columns:1fr 64px 96px 28px;gap:6px;align-items:end;margin-bottom:8px}
-.it input{margin-top:0;padding:10px 8px}.isug:empty{display:none}.it{position:relative}.it .s{grid-column:1/-1;font-size:14px;padding:7px 8px;margin-top:-2px}.isug{position:absolute;left:0;right:0;top:100%;z-index:8;margin-top:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 6px 0;box-shadow:0 6px 18px rgba(0,0,0,.3);max-height:230px;overflow:auto}.it .x{border:none;background:none;color:var(--muted);font-size:18px;padding:8px 0}
+.it input{margin-top:0;padding:10px 8px}.isug:empty{display:none}.it{position:relative}.it .s{grid-column:1/2;font-size:14px;padding:7px 8px;margin-top:-2px}.it .a{grid-column:2/-1;font-size:14px;padding:7px 8px;margin-top:-2px;text-align:right}.isug{position:absolute;left:0;right:0;top:100%;z-index:8;margin-top:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 6px 0;box-shadow:0 6px 18px rgba(0,0,0,.3);max-height:230px;overflow:auto}.it .x{border:none;background:none;color:var(--muted);font-size:18px;padding:8px 0}
 .big{flex:1;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;padding:13px 0;font:inherit;font-size:15px;font-weight:700}
 .big.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
 .wn{font-size:12px;color:var(--sub);background:#fff8e1;border-radius:6px;padding:4px 7px;margin-top:4px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -314,9 +314,17 @@ let EDIT=null,DRAFT=null,DRAFTS=[];  // DRAFT: 불러온 임시저장 id (v15) /
 function resetAdd(){$('a-p').value='';$('a-d').value=today();$('a-cash').checked=false;$('a-items').innerHTML='';addItem();addSum();$('a-hint').textContent='';
   EDIT=null;DRAFT=null;$('a-edit').style.display='none';$('a-title').textContent='거래 입력';$('a-s1').textContent='저장';$('a-s2').textContent='저장 + PC 인쇄';}
 function addItem(it){const d=document.createElement('div');d.className='it';
-  d.innerHTML=`<input placeholder="품목명" class="n" oninput="debI(this)" onfocus="sugI(this)" onblur="const b=this.parentNode.querySelector('.isug');setTimeout(()=>{if(document.activeElement!==this)b.innerHTML=''},300)"><input type="number" inputmode="numeric" placeholder="수량" class="q" value="1" oninput="addSum()"><input type="number" inputmode="numeric" placeholder="단가" class="u" oninput="this.parentNode.dataset.auto='';addSum()"><button class="x" onclick="this.parentNode.remove();addSum()">✕</button><input class="s" placeholder="규격 (선택, 예: ∅600X14T)"><div class="isug"></div>`;
-  if(it){d.querySelector('.n').value=it[0];d.querySelector('.s').value=it[1]||'';d.querySelector('.q').value=it[2];d.querySelector('.u').value=it[3];}
+  d.innerHTML=`<input placeholder="품목명" class="n" oninput="debI(this)" onfocus="sugI(this)" onblur="const b=this.parentNode.querySelector('.isug');setTimeout(()=>{if(document.activeElement!==this)b.innerHTML=''},300)"><input type="number" inputmode="numeric" placeholder="수량" class="q" value="1" oninput="addSum()"><input type="number" inputmode="numeric" placeholder="단가" class="u" oninput="this.parentNode.dataset.auto='';addSum()"><button class="x" onclick="this.parentNode.remove();addSum()">✕</button><input class="s" placeholder="규격 (선택, 예: ∅600X14T)"><input type="number" inputmode="numeric" class="a" placeholder="공급가" oninput="lumpIn(this)"><div class="isug"></div>`;
+  if(it){d.querySelector('.n').value=it[0];d.querySelector('.s').value=it[1]||'';d.querySelector('.q').value=it[2]||'';d.querySelector('.u').value=it[3]||'';
+    if(!(Number(it[2])&&Number(it[3]))&&Number(it[4])){d.querySelector('.a').value=it[4];d.dataset.lump=1;}}
   $('a-items').appendChild(d);}
+// v39 (11/30 사장님): 수량·단가 없이 공급가만 뭉쳐서 넣기 — 공급가 칸에 직접 치면 수량·단가는 비움(명세서에도 빈칸)
+// 수량·단가를 치면 다시 수량×단가로 계산(공급가 칸은 자동으로 채워 보여 줌)
+function lumpIn(inp){const r=inp.parentNode;r.dataset.lump=inp.value?1:'';if(inp.value){r.querySelector('.q').value='';r.querySelector('.u').value='';}addSum();}
+function rowOf(d){const q=Number(d.querySelector('.q').value)||0,u=Number(d.querySelector('.u').value)||0,a=Number(d.querySelector('.a').value)||0;
+  const name=d.querySelector('.n').value.trim(),spec=d.querySelector('.s').value.trim();
+  return q&&u?{name,spec,qty:q,price:u,supply:Math.round(q*u)}:{name,spec,qty:0,price:0,supply:d.dataset.lump?a:0};}
+function itLine(i){return i.price?`${i.name} ${i.qty}개 × ${won(i.price)}`:`${i.name} (공급가만) ${won(i.supply)}`;}
 // 품목 추천 (11/18 사장님: 와이에이치 '카본∮400'처럼 매번 안 치게). 칸 누르면 그 거래처 최근 품목, 글자 치면 다른 거래처 품목까지(초성도)
 // 그 거래처 품목은 마지막 단가도 같이 채움(단가 칸이 비었을 때만)
 // v35 (11/18 사장님: 품명만 떠서 구별이 안 감): 품명+규격을 한 묶음으로 → 버튼에 규격도, 고르면 규격 칸도 채움
@@ -338,21 +346,24 @@ function pickI(b){const r=b.closest('.it'),u=Number(b.dataset.u)||0;r.querySelec
   // 단가: 비었거나 앞서 추천으로 채운 값이면 바꿈(손으로 친 단가는 그대로)
   if(u&&(!r.querySelector('.u').value||r.dataset.auto)){r.querySelector('.u').value=u;r.dataset.auto=1;}
   r.querySelector('.isug').innerHTML='';addSum();}
-function addRows(){return [...$('a-items').children].map(d=>({name:d.querySelector('.n').value.trim(),spec:d.querySelector('.s').value.trim(),qty:Number(d.querySelector('.q').value)||0,price:Number(d.querySelector('.u').value)||0})).filter(i=>i.name&&i.qty&&i.price);}
+function addRows(){return [...$('a-items').children].map(rowOf).filter(i=>i.name&&i.supply);}
 // 거래명세서 고치기: 입력 칸에 그 거래를 채워 넣고 '수정 저장'으로 바꿈
 function editTx(id){const t=TX.find(x=>x.id===id);if(!t)return;
   tab('add');resetAdd();EDIT=id;
   $('a-p').value=t.p;$('a-d').value=t.d;$('a-cash').checked=t.s>0&&!t.v;
   // 홈택스 계산서로 들어온 거래는 단가 0·합계만 있음(필리스코리아 9/30 3개×0 → 고치기 화면이 0원이라 저장 안 되던 일, 11/16)
   // → 수량으로 나눠 떨어지면 단가로, 아니면 1개 × 공급가
-  const fix=i=>{if(i[3]||!(i[4]||t.it.length===1))return i;const s=i[4]||t.s,q=i[2]||1;return q>1&&s%q===0?[i[0],i[1],q,s/q]:[i[0],i[1],1,s];};
+  // v39: 단가 없는 줄은 '공급가만' 줄로 (수량으로 나눠 떨어지면 단가로)
+  const fix=i=>{if(i[3]||!(i[4]||t.it.length===1))return i;const s=i[4]||t.s,q=i[2]||0;return q>1&&s%q===0?[i[0],i[1],q,s/q]:[i[0],i[1],'','',s];};
   $('a-items').innerHTML='';(t.it.length?t.it.map(fix):[['연마','',1,t.s]]).forEach(i=>addItem(i));
   $('a-title').textContent='✏ 거래명세서 고치기';$('a-s1').textContent='수정 저장';$('a-s2').textContent='수정 + PC 인쇄';
   $('a-edit').innerHTML=`${t.d.slice(5).replace('-','/')} ${esc(short(t.p))} · 공급가 ${won(t.s)}원${t.paid?' · 입금됨':''}`
     +(t.inv||t.ht?`<div style="color:var(--red);margin-top:4px">⚠ 계산서 발행됨 (${t.inv?esc(t.inv):'홈택스'}) — 금액을 바꾸면 계산서와 안 맞아요</div>`:'')
     +`<div style="margin-top:6px"><button class="btn" onclick="resetAdd()">수정 취소</button></div>`;
   $('a-edit').style.display='block';addSum();addHint();window.scrollTo(0,0);}
-function addSum(){const s=addRows().reduce((a,i)=>a+i.qty*i.price,0),v=$('a-cash').checked?0:Math.round(s*.1);
+function addSum(){[...$('a-items').children].forEach(d=>{const q=Number(d.querySelector('.q').value)||0,u=Number(d.querySelector('.u').value)||0,a=d.querySelector('.a');
+    if(q&&u){d.dataset.lump='';a.value=Math.round(q*u);}else if(!d.dataset.lump)a.value='';});
+  const s=addRows().reduce((a,i)=>a+i.supply,0),v=$('a-cash').checked?0:Math.round(s*.1);
   $('a-sum').innerHTML=s?`공급가 <b>${won(s)}</b> + 부가세 ${won(v)} = <b style="color:var(--acc)">${won(s+v)}원</b>`:'';}
 // 그 거래처의 예전 단가 보여주기
 function addHint(){const p=$('a-p').value.trim();if(!p){$('a-hint').textContent='';return;}
@@ -362,16 +373,16 @@ function addHint(){const p=$('a-p').value.trim();if(!p){$('a-hint').textContent=
 async function saveTx(print,force){if(BUSY)return;
   const items=addRows(),p=$('a-p').value.trim(),d=$('a-d').value;
   if(!p)return toast('거래처를 넣어 주세요');if(!items.length)return toast('품목·수량·단가를 넣어 주세요');
-  const s=items.reduce((a,i)=>a+i.qty*i.price,0);
+  const s=items.reduce((a,i)=>a+i.supply,0);
   if(EDIT){const id=EDIT;
-    if(!await ask(`${p} · ${d}\n${items.map(i=>`${i.name} ${i.qty}개 × ${won(i.price)}`).join('\n')}\n공급가 ${won(s)}원${$('a-cash').checked?' (현금)':''}\n\n이렇게 고칠까요?${print?'\n고친 뒤 공장 PC에서 다시 인쇄돼요.':''}`))return;
+    if(!await ask(`${p} · ${d}\n${items.map(itLine).join('\n')}\n공급가 ${won(s)}원${$('a-cash').checked?' (현금)':''}\n\n이렇게 고칠까요?${print?'\n고친 뒤 공장 PC에서 다시 인쇄돼요.':''}`))return;
     busy(true,'고치는 중…');
     return google.script.run.withSuccessHandler(r=>{busy(false);
       toast(r&&r.queued?'고쳤어요 · PC로 인쇄 요청했어요':'고쳤어요');if(r&&r.queued){loadQueue();setTimeout(loadQueue,70000);}resetAdd();load();
     }).withFailureHandler(e=>{busy(false);toast('수정 실패: '+e.message);})
       .mobileUpdateTx({id,partner:p,date:d,cash:$('a-cash').checked,items,print:!!print,label:`${short(p)} 거래명세서 (수정)`});}
   const dr=DRAFT;  // 임시저장에서 불러온 거면 저장 후 그 임시저장은 지움 (v15)
-  if(!force&&!await ask(`${p} · ${d}\n${items.map(i=>`${i.name} ${i.qty}개 × ${won(i.price)}`).join('\n')}\n공급가 ${won(s)}원${$('a-cash').checked?' (현금)':''}\n\nERP에 매출(미수)로 저장할까요?${print?'\n저장 후 공장 PC에서 거래명세서가 인쇄돼요.':''}`))return;
+  if(!force&&!await ask(`${p} · ${d}\n${items.map(itLine).join('\n')}\n공급가 ${won(s)}원${$('a-cash').checked?' (현금)':''}\n\nERP에 매출(미수)로 저장할까요?${print?'\n저장 후 공장 PC에서 거래명세서가 인쇄돼요.':''}`))return;
   busy(true,'저장 중…');
   google.script.run.withSuccessHandler(async r=>{busy(false);
     if(r.dup){if(await ask(`같은 날 ${p} 공급가 ${won(r.supply)}원 거래가 이미 있어요.\n그래도 한 번 더 저장할까요?`))saveTx(print,true);return;}
@@ -389,8 +400,7 @@ function loadDrafts(){google.script.run.withSuccessHandler(l=>{DRAFTS=l||[];
     $('a-dl').textContent='📂 임시저장 목록'+(DRAFTS.length?' '+DRAFTS.length:'');if($('drafts').style.display!=='none')showDrafts();})
   .withFailureHandler(()=>{}).mobileDrafts();}
 function saveDraft(){if(BUSY)return;if(EDIT)return toast('고치는 중엔 임시저장이 안 돼요');
-  const p=$('a-p').value.trim(),items=[...$('a-items').children].map(d=>({name:d.querySelector('.n').value.trim(),spec:d.querySelector('.s').value.trim(),
-    qty:Number(d.querySelector('.q').value)||0,price:Number(d.querySelector('.u').value)||0})).filter(i=>i.name||i.price);
+  const p=$('a-p').value.trim(),items=[...$('a-items').children].map(d=>{const r=rowOf(d);return r.price?r:{...r,qty:Number(d.querySelector('.q').value)||0,price:Number(d.querySelector('.u').value)||0};}).filter(i=>i.name||i.price||i.supply);
   if(!p&&!items.length)return toast('저장할 내용이 없어요');
   busy(true,'임시저장 중…');
   google.script.run.withSuccessHandler(d=>{busy(false);DRAFT=d.id;toast('💾 임시저장했어요 (PC에서도 보여요)');loadDrafts();})
@@ -407,7 +417,7 @@ function showDrafts(){const b=$('drafts');
       <button class="btn" style="padding:4px 9px" onclick="delDraft(${d.id},this)">✕</button></div>`;}).join('');}
 function useDraft(id){const d=DRAFTS.find(x=>String(x.id)===String(id));if(!d)return;
   resetAdd();DRAFT=d.id;$('a-p').value=d.partner||'';$('a-d').value=d.date||today();$('a-items').innerHTML='';
-  (d.items&&d.items.length?d.items:[{name:'',qty:1,price:0}]).forEach(i=>addItem([i.name||'',i.spec||'',i.qty||1,
+  (d.items&&d.items.length?d.items:[{name:'',qty:1,price:0}]).forEach(i=>addItem(!i.price&&i.supply?[i.name||'',i.spec||'','','',i.supply]:[i.name||'',i.spec||'',i.qty||1,
     i.price||(i.qty&&i.supply?Math.round(i.supply/i.qty):'')]));
   $('drafts').style.display='none';addSum();addHint();window.scrollTo(0,0);toast('📂 불러왔어요 — 저장하면 임시저장은 지워져요');}
 function delDraft(id,b){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='지울까요?';b.style.background='var(--red)';b.style.color='#fff';return;}
@@ -611,7 +621,7 @@ async function cardTx(id){const t=TX.find(x=>x.id===id);if(!t)return;
 let NOTE_ID=0;
 function noteTx(id){const t=TX.find(x=>x.id===id);if(!t)return;NOTE_ID=id;
   $('n-title').textContent=`${short(t.p)} · ${t.d.slice(5).replace('-','/')} · 공급가 ${won(t.s)}`;
-  $('n-items').innerHTML=t.it.map(i=>`<div><span>${esc(i[0])}${i[1]?' '+esc(i[1]):''}</span><span>${i[2]}개 × ${won(i[3])}</span></div>`).join('');
+  $('n-items').innerHTML=t.it.map(i=>`<div><span>${esc(i[0])}${i[1]?' '+esc(i[1]):''}</span><span>${i[3]?`${i[2]}개 × ${won(i[3])}`:`${i[2]?i[2]+'개 · ':''}${won(i[4])}`}</span></div>`).join('');
   noteAct(t);
   // 빈 메모면 숫돌·RPM 글자를 미리 넣어 둠 (회색 안내 글씨는 쓰기 시작하면 사라져서, 11/11 사장님)
   // v36: 창을 열자마자 자판이 뜨면 아래 버튼을 가려서 자동 포커스는 뺌 → 메모 칸을 누르면 그때 씀
@@ -782,7 +792,7 @@ function find(){
       ${tot.bs?`<div style="font-size:14px;font-weight:700;color:var(--buy);margin-top:4px">매입 ${won(tot.bs)}원</div>`:''}
     </div>
     <details ${FM?'open':''} style="margin-bottom:8px"><summary style="font-size:13px;font-weight:700;padding:4px 2px;cursor:pointer">📅 달별 합계 (${Object.keys(months).length}개월) · 누르면 그 달만</summary>${mrows}</details>
-    ${list.slice(0,40).map(t=>txRow(t)+`<div class="items">${t.it.map(i=>`<div><span>${esc(i[0])} ${esc(i[1])}</span><span>${i[2]}개 × ${won(i[3])}</span></div>`).join('')}</div>`).join('')}
+    ${list.slice(0,40).map(t=>txRow(t)+`<div class="items">${t.it.map(i=>`<div><span>${esc(i[0])} ${esc(i[1])}</span><span>${i[3]?`${i[2]}개 × ${won(i[3])}`:`${i[2]?i[2]+'개 · ':''}${won(i[4])}`}</span></div>`).join('')}</div>`).join('')}
     ${list.length>40?`<div class="empty" style="padding:10px 0">최근 40건만 보여요 (합계는 ${list.length}건 전체)</div>`:''}`;
 }
 // v38 (11/20 인우테크 '수정 저장'이 안 눌림): 자판이 열린 채 저장 버튼을 누르면 자판이 닫히며 화면이 움직여 click이 빠지던 일
