@@ -132,7 +132,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   </section>
   <section class="page" id="p-partner">
     <input type="search" id="pq2" placeholder="거래처·사업자번호·주소 (자음만 가능)" oninput="debPt()">
-    <div class="card"><h3>거래처 목록 <small id="pt-n"></small></h3><div id="plist"><div class="empty">불러오는 중…</div></div></div>
+    <div class="card"><h3>거래처 목록 <small id="pt-n"></small></h3><div id="pt-sort" style="display:flex;gap:6px;margin:-4px 0 8px;font-size:13px"></div><div id="plist"><div class="empty">불러오는 중…</div></div></div>
   </section>
   <section class="page" id="p-find">
     <input type="search" id="q" placeholder="거래처·품목 (자음만: ㅂㅂ → 보부)" oninput="FM='';debFind()" style="margin-bottom:6px">
@@ -488,11 +488,20 @@ async function mailSend(){
 // ─── 거래처 목록 (v7): PC ERP 거래처 (상호·사업자번호·대표·주소·이메일) ───
 let PARTNERS=[],PL=[];
 function loadPartners(){google.script.run.withSuccessHandler(l=>{PARTNERS=l||[];renderPartners();}).mobileGetPartners();}
-function renderPartners(){const q=($('pq2')||{}).value||'';
+// 11/30 사장님: 최근 1년 업체별 거래 횟수·금액으로 순위 (금액순 기본, 횟수순·이름순). 횟수 = 매출 있는 날 수
+let PSORT='amt';
+function pStats(){const since=new Date(Date.now()-365*864e5).toISOString().slice(0,10),m={};let tot=0;
+  sales().filter(t=>!t.card&&(t.d||'')>=since).forEach(t=>{const k=pk(t.p),x=m[k]||(m[k]={a:0,d:new Set()});x.a+=t.s||0;tot+=t.s||0;if((t.s||0)>0)x.d.add(t.d);});
+  const r=Object.entries(m).sort((a,b)=>b[1].a-a[1].a);r.forEach(([k,x],i)=>{x.r=i+1;x.n=x.d.size;});return {m,tot};}
+function setPSort(s){PSORT=s;renderPartners();}
+function renderPartners(){const q=($('pq2')||{}).value||'',S=pStats(),st=p=>S.m[pk(p[0])]||{a:0,n:0,r:0};
   const l=PL=PARTNERS.filter(p=>!q||hasText(p[0],q)||hasText(p[1]+p[2]+p[3]+(p[6]||'')+(p[7]||''),q));  // 11/30: 예전엔 60곳까지만 보여 '60곳'으로 나왔음 → 전부
+  l.sort((a,b)=>PSORT==='name'?a[0].localeCompare(b[0],'ko'):PSORT==='cnt'?st(b).n-st(a).n||st(b).a-st(a).a:st(b).a-st(a).a);
+  $('pt-sort').innerHTML=[['amt','금액순'],['cnt','횟수순'],['name','이름순']].map(([k,v])=>`<button class="btn" style="padding:4px 10px;${PSORT===k?'background:var(--acc);color:#fff':''}" onclick="setPSort('${k}')">${v}</button>`).join('')+'<span style="color:var(--muted);align-self:center;margin-left:auto">최근 1년 매출</span>';
   $('pt-n').textContent=q?`${l.length}곳 / 전체 ${PARTNERS.length}곳`:`${l.length}곳`;
   $('plist').innerHTML=l.map((p,i)=>`<div class="row" style="align-items:flex-start"><button class="btn" style="order:2;padding:6px 9px" onclick="noteP(${i})">📧</button><div class="m">
       <div class="n">${esc(p[0])}</div>
+      <div class="d" style="color:var(--acc);font-weight:600">${(x=>x.a?`${x.r}위 · 1년 ${x.n}번 · ${man(x.a)} (${(x.a/S.tot*100).toFixed(1)}%)`:'<span class="old">최근 1년 거래 없음</span>')(st(p))}</div>
       <div class="d">${esc(p[1])} · ${esc(p[2])}</div>${p[6]||p[7]?`<div class="d" style="white-space:normal">🏭 ${esc(p[6]||'')}${p[6]&&p[7]?' · ':''}${esc(p[7]||'')}</div>`:''}
       <div class="d" style="white-space:normal">${esc(p[3])||'<span class="old">주소 없음</span>'}</div>
       <div class="d">🧾 ${p[4]?`<a href="mailto:${esc(p[4])}" style="color:var(--acc)">${esc(p[4])}</a>`:'<span class="old">이메일 없음</span>'}</div>${cts(p).map(c=>`<div class="d">👤 ${esc(c.l)} <a href="mailto:${esc(c.e)}" style="color:var(--acc)">${esc(c.e)}</a></div>`).join('')}</div></div>`).join('')
