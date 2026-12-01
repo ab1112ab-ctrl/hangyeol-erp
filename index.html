@@ -305,7 +305,7 @@ function partnerNames(){if(_pnK===TX&&_pnK2===TX.length+'|'+PARTNERS.length)retu
   _pnK=TX;_pnK2=TX.length+'|'+PARTNERS.length;_pn=out;return out;}
 function sugP(){const q=$('a-p').value.trim(),box=$('a-sug');
   if(!q){box.innerHTML='';return;}
-  const qk=pk(q),hit=partnerNames().filter(n=>pk(n)!==qk&&(hasText(short(n),q)||hasText(pk(n),qk))).slice(0,8);
+  const qk=pk(q),hit=partnerNames().filter(n=>n!==q&&(hasText(short(n),q)||hasText(pk(n),qk))).slice(0,8);
   box.innerHTML=hit.map(n=>`<button class="btn" style="margin:0 6px 6px 0;padding:8px 11px;font-size:14px" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="pickP(this.dataset.n)" data-n="${esc(n)}">${esc(n)}</button>`).join('');}
 function pickP(n){$('a-p').value=n;$('a-sug').innerHTML='';addHint();}
 
@@ -771,7 +771,7 @@ function qSug(){
   const q=$('q').value.trim(),box=$('q-sug');if(!box)return;
   const chip=(v,label)=>`<button class="btn" style="margin:0 6px 6px 0;padding:7px 11px;font-size:14px" onpointerdown="event.preventDefault();qPick(this.dataset.v)" data-v="${esc(v)}">${label}</button>`;
   if(!q){box.innerHTML='<div style="font-size:12px;color:var(--muted);margin-bottom:4px">최근 거래처</div>'+partnerNames().slice(0,12).map(n=>chip(n,esc(short(n)))).join('');return;}
-  const qk=pk(q),ps=partnerNames().filter(n=>pk(n)!==qk&&(hasText(short(n),q)||hasText(pk(n),qk))).slice(0,8);  // short: '주식회사'의 ㅎㅅ에 안 걸리게
+  const qk=pk(q),ps=partnerNames().filter(n=>n!==q&&(hasText(short(n),q)||hasText(pk(n),qk))).slice(0,8);  // short: '주식회사'의 ㅎㅅ에 안 걸리게
   const seen=new Set(),its=[];TX.forEach(t=>t.it.forEach(i=>{const n=String(i[0]||'').trim();if(n&&!seen.has(n)&&n!==q&&hasText(n,q)&&its.length<5){seen.add(n);its.push(n);}}));
   box.innerHTML=ps.map(n=>chip(n,'🏢 '+esc(short(n)))).join('')+its.map(n=>chip(n,'🔧 '+esc(n))).join('');
 }
