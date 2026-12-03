@@ -103,6 +103,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   <section class="page on" id="p-home">
     <div class="kpis" id="kpis"><div class="empty" style="grid-column:1/-1">불러오는 중…</div></div>
     <div class="card"><h3><span>월별 매출<span class="u">공급가 · 달을 누르면 자세히</span></span> <small><span style="color:var(--sale)">━</span> 올해 <span style="color:var(--gray)">━</span> 작년</small></h3><div id="chart"></div></div>
+    <div class="card"><h3><span>매출 속도<span class="u">공급가 · 1일부터 쌓인 금액</span></span> <small id="pace-sel"></small></h3><div id="pace"></div></div>
     <div class="card"><h3>챙길 일</h3><div id="todo"></div></div>
     <div class="card"><h3><span>💰 세금 준비<span class="u">대략값</span></span></h3><div id="tax"></div></div>
     <div class="card"><h3><span>이번 달 거래처 TOP 5<span class="u">공급가</span></span></h3><div id="top"></div></div>
@@ -280,9 +281,61 @@ function render(){
     <div class="kpi" onclick="TODAY=!TODAY;todayList()"><div class="t">오늘 매출<span class="u">공급가</span></div><div class="v">${man(tS)}</div><div class="s">${sales().filter(t=>t.d===td).length}건 · 업체 보기 →</div></div>
     <div id="today-list" style="grid-column:1/-1;display:none"></div>`;
   todayList();
-  chart(y,m);
+  chart(y,m);pace();
   todo(ym);top5(ym);tax(td);
   renderUnpaid();find();qSug();if($('p-month').classList.contains('on'))renderMonth();
+}
+// 매출 속도 (12/3 사장님, PC ERP tdPace와 같은 계산): 이번 달 vs 비교 달, 날짜별 누적 + 주차별 + 영업일 기준
+// 카드매출은 t.dy {"03":공급가}(결제한 날)로, 날짜 모르는 카드매출은 뺌. 기본 비교 = 작년 같은 달(날짜별로 정확할 때, 27년 10월~) 아니면 지난달
+const KR_HOLI=new Set(["2025-12-25","2026-01-01","2026-02-16","2026-02-17","2026-02-18","2026-03-01","2026-03-02","2026-05-05","2026-05-24","2026-05-25","2026-06-03","2026-06-06","2026-08-15","2026-08-17","2026-09-24","2026-09-25","2026-09-26","2026-10-03","2026-10-05","2026-10-09","2026-12-25","2027-01-01","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-03-01","2027-03-03","2027-05-05","2027-05-13","2027-06-06","2027-08-15","2027-08-16","2027-09-14","2027-09-15","2027-09-16","2027-10-03","2027-10-04","2027-10-09","2027-10-11","2027-12-25","2027-12-27"]);
+let PACE_CMP=null;
+function pace(){const box=$('pace');if(!box)return;
+  const td=today(),ym=td.slice(0,7),N=+td.slice(8);
+  const ymAdd=(m,k)=>{const x=new Date(+m.slice(0,4),+m.slice(5,7)-1+k,1);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}`;};
+  const dimOf=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),ds=(m,i)=>`${m}-${String(i).padStart(2,'0')}`;
+  const isWork=s=>{const w=new Date(s+'T00:00:00').getDay();return w>0&&w<6&&!KR_HOLI.has(s);};
+  const M=m=>`${+m.slice(5,7)}월`;
+  const daily=m=>{const a=Array(32).fill(0);let ht=0,all=0;
+    TX.forEach(t=>{if(t.t!=='매출'||!t.d.startsWith(m))return;
+      if(t.card){if(t.dy)Object.entries(t.dy).forEach(([k,v])=>{a[+k]+=v;all+=v;});return;}
+      a[+t.d.slice(8,10)]+=t.s;all+=t.s;if(t.ht)ht+=t.s;});return{a,ht,all};};
+  const cl=[1,2,3,12].map(k=>ymAdd(ym,-k)),ly=daily(cl[3]),lyOk=ly.all>0&&ly.ht/ly.all<=0.3;
+  const cm=PACE_CMP&&cl.includes(PACE_CMP)?PACE_CMP:(lyOk?cl[3]:cl[0]);
+  $('pace-sel').innerHTML=cl.map((m,i)=>`<a onclick="PACE_CMP='${m}';pace()" style="margin-left:6px;font-weight:${m===cm?800:500};color:${m===cm?'var(--acc)':'var(--sub)'}">${i===3?'작년'+M(m):M(m)}</a>`).join('');
+  const A=daily(ym),B=daily(cm),dA=dimOf(ym),dB=dimOf(cm);
+  const cum=(x,n)=>{let s=0;for(let i=1;i<=n;i++)s+=x.a[i];return s;};
+  const nB=Math.min(N,dB),cA=cum(A,N),cB=cum(B,nB),totB=cum(B,dB);
+  let wA=0;for(let i=1;i<=N;i++)if(isWork(ds(ym,i)))wA++;
+  let wB=0,nBw=0;for(let i=1;i<=dB&&wB<wA;i++){if(isWork(ds(cm,i)))wB++;nBw=i;}
+  const cBw=cum(B,nBw),pct=(a,b)=>b>0?Math.round((a-b)/b*100):null;
+  const tag=p=>p===null?'':p>=0?`<b style="color:var(--sale)">▲${p}% 빠름</b>`:`<b style="color:var(--red)">▼${-p}% 느림</b>`;
+  const est=(N>=7&&cBw>0)?totB*cA/cBw:null;
+  const warn=B.all&&B.ht/B.all>0.3?`<div style="font-size:11px;color:#d97706">⚠️ ${M(cm)}은 홈택스 월합계라 날짜별로 정확하지 않아요</div>`:'';
+  // 그래프
+  const W=340,H=150,L=4,R=4,T=18,Bt=16,pw=W-L-R,ph=H-T-Bt,maxD=Math.max(dA,dB);
+  const tot=x=>{const o=[0];for(let i=1;i<=31;i++)o[i]=o[i-1]+x.a[i];return o;},ta=tot(A),tb=tot(B),max=Math.max(totB,ta[N],1)*1.15;
+  const xv=i=>L+(i-0.5)/maxD*pw,yv=v=>T+ph-v/max*ph;
+  let g='';
+  [1,8,15,22,29].forEach((s,k)=>{if(s>maxD)return;const x1=xv(s)-pw/maxD/2,x2=xv(Math.min(s+6,maxD))+pw/maxD/2;
+    g+=`<rect x="${x1}" y="${T}" width="${x2-x1}" height="${ph}" fill="${k%2?'transparent':'rgba(0,0,0,.035)'}"/><text x="${(x1+x2)/2}" y="${H-3}" text-anchor="middle" font-size="10" fill="#888">${k+1}주</text>`;});
+  const line=(o,n,st)=>`<polyline points="${[...Array(n)].map((_,j)=>`${xv(j+1)},${yv(o[j+1])}`).join(' ')}" fill="none" ${st}/>`;
+  g+=line(tb,dB,'stroke="#9aa0ad" stroke-width="1.6" stroke-dasharray="4 3"')+`<text x="${W-R}" y="${yv(tb[dB])-5}" text-anchor="end" font-size="10" font-weight="700" fill="#9aa0ad">${M(cm)} ${man(tb[dB])}</text>`;
+  g+=line(ta,N,'stroke="var(--acc)" stroke-width="2.6" stroke-linecap="round"')+`<circle cx="${xv(N)}" cy="${yv(ta[N])}" r="4" fill="var(--acc)" stroke="#fff" stroke-width="1.5"/>
+    <text x="${Math.min(xv(N)+6,W-60)}" y="${yv(ta[N])-7}" font-size="11" font-weight="800" fill="var(--acc)">${man(ta[N])}</text>`;
+  if(est!==null)g+=`<line x1="${xv(N)}" y1="${yv(ta[N])}" x2="${xv(dA)}" y2="${yv(est)}" stroke="var(--acc)" stroke-dasharray="2 3" opacity=".6"/>`;
+  // 주차별
+  const wk=(x,s,e)=>{let v=0;for(let i=s;i<=e;i++)v+=x.a[i];return v;};
+  const rows=[1,8,15,22,29].filter(s=>s<=maxD).map((s,k)=>{const eA=Math.min(s+6,dA),eB=Math.min(s+6,dB),now=N>=s&&N<=eA,fut=s>N;
+    const vA=s<=dA&&!fut?wk(A,s,Math.min(eA,N)):null,vB=s<=dB?wk(B,s,now?Math.min(N,eB):eB):0,p=vA===null?null:pct(vA,vB);
+    return `<tr style="${now?'background:rgba(37,99,235,.07)':''}"><td>${k+1}주 <span style="color:var(--sub);font-size:11px">${s}~${Math.max(eA,eB)}일${now?' 진행 중':''}</span></td>
+      <td style="text-align:right;font-weight:700">${vA===null?'-':man(vA)}</td><td style="text-align:right;color:var(--sub)">${man(vB)}</td>
+      <td style="text-align:right">${vA===null?'':vB?tag(p).replace(/ 빠름| 느림/,''):(vA?'<b style="color:var(--sale)">새로</b>':'')}</td></tr>`;}).join('');
+  box.innerHTML=`<div style="font-size:13px;line-height:1.7">
+    <div>📅 ${M(ym)} ${N}일까지 <b style="font-size:15px">${man(cA)}</b> · ${M(cm)} 같은 날 ${man(cB)} → ${tag(pct(cA,cB))}</div>
+    <div style="color:var(--sub)">🏭 평일 ${wA}일째 기준 ${M(cm)} ${man(cBw)} → ${tag(pct(cA,cBw))}</div>
+    <div style="color:var(--sub)">📈 ${est!==null?`이 속도면 약 <b style="color:var(--text,#222)">${man(est)}</b> (${M(cm)} 전체 ${man(totB)})`:`${M(cm)} 전체 ${man(totB)} · 예상은 7일부터`}</div>${warn}</div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block;margin:6px 0">${g}</svg>
+    <table style="width:100%;font-size:12.5px;border-collapse:collapse"><tr style="color:var(--sub);font-size:11px"><td>주차</td><td style="text-align:right">${M(ym)}</td><td style="text-align:right">${M(cm)}</td><td style="text-align:right">차이</td></tr>${rows}</table>`;
 }
 // 오늘 매출 칸 누르면 오늘 일한 업체 목록 (다시 누르면 닫힘, 11/16 사장님 요청)
 let TODAY=false;
