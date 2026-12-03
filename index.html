@@ -58,6 +58,7 @@ svg text{font-size:11px;fill:var(--muted)}
 .big.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
 .wn{font-size:12px;color:var(--sub);background:#fff8e1;border-radius:6px;padding:4px 7px;margin-top:4px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 @media (prefers-color-scheme:dark){.wn{background:#2e2a1c}}
+.hvs{display:flex;gap:6px;margin-bottom:10px}.hvs button{flex:1;padding:9px 0;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:10px;font:inherit;font-size:14px;font-weight:700}.hvs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 </style><meta name="theme-color" content="#1d1f24"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><title>한결연마 ERP</title><script>
 (function(){
 var URL_="https://script.google.com/macros/s/AKfycbxMEVCsZ9bATYLoEEd8DGTyGYmCLXKvp2agNyGVp2w9o5MdERYOXxyKqlr7FGyvJDa9/exec";
@@ -102,8 +103,9 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
 <main>
   <section class="page on" id="p-home">
     <div class="kpis" id="kpis"><div class="empty" style="grid-column:1/-1">불러오는 중…</div></div>
-    <div class="card"><h3><span>월별 매출<span class="u">공급가 · 달을 누르면 자세히</span></span> <small><span style="color:var(--sale)">━</span> 올해 <span style="color:var(--gray)">━</span> 작년</small></h3><div id="chart"></div></div>
-    <div class="card"><h3><span>매출 속도<span class="u">공급가 · 1일부터 쌓인 금액</span></span> <small id="pace-sel"></small></h3><div id="pace"></div></div>
+    <div class="card"><div class="hvs"><button id="hv-b-m" onclick="hvShow('m')">📊 월별 매출</button><button id="hv-b-p" onclick="hvShow('p')">📈 매출 속도</button></div>
+      <div id="hv-m"><h3><span>월별 매출<span class="u">공급가 · 달을 누르면 자세히</span></span> <small><span style="color:var(--sale)">━</span> 올해 <span style="color:var(--gray)">━</span> 작년</small></h3><div id="chart"></div></div>
+      <div id="hv-p" style="display:none"><h3><span>매출 속도<span class="u">공급가 · 1일부터 쌓인 금액</span></span> <small id="pace-sel"></small></h3><div id="pace"></div></div></div>
     <div class="card"><h3>챙길 일</h3><div id="todo"></div></div>
     <div class="card"><h3><span>💰 세금 준비<span class="u">대략값</span></span></h3><div id="tax"></div></div>
     <div class="card"><h3><span>이번 달 거래처 TOP 5<span class="u">공급가</span></span></h3><div id="top"></div></div>
@@ -281,7 +283,7 @@ function render(){
     <div class="kpi" onclick="TODAY=!TODAY;todayList()"><div class="t">오늘 매출<span class="u">공급가</span></div><div class="v">${man(tS)}</div><div class="s">${sales().filter(t=>t.d===td).length}건 · 업체 보기 →</div></div>
     <div id="today-list" style="grid-column:1/-1;display:none"></div>`;
   todayList();
-  chart(y,m);pace();
+  hvShow();chart(y,m);pace();
   todo(ym);top5(ym);tax(td);
   renderUnpaid();find();qSug();if($('p-month').classList.contains('on'))renderMonth();
 }
@@ -289,6 +291,9 @@ function render(){
 // 카드매출은 t.dy {"03":공급가}(결제한 날)로, 날짜 모르는 카드매출은 뺌. 기본 비교 = 작년 같은 달(날짜별로 정확할 때, 27년 10월~) 아니면 지난달
 const KR_HOLI=new Set(["2025-12-25","2026-01-01","2026-02-16","2026-02-17","2026-02-18","2026-03-01","2026-03-02","2026-05-05","2026-05-24","2026-05-25","2026-06-03","2026-06-06","2026-08-15","2026-08-17","2026-09-24","2026-09-25","2026-09-26","2026-10-03","2026-10-05","2026-10-09","2026-12-25","2027-01-01","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-03-01","2027-03-03","2027-05-05","2027-05-13","2027-06-06","2027-08-15","2027-08-16","2027-09-14","2027-09-15","2027-09-16","2027-10-03","2027-10-04","2027-10-09","2027-10-11","2027-12-25","2027-12-27"]);
 let PACE_CMP=null;
+// 월별 매출 ↔ 매출 속도 버튼 (12/3 사장님): 한 칸에서 바꿔 보기, 고른 것 기억
+function hvShow(v){if(v){try{localStorage.setItem('hv_view',v)}catch(e){}}else{try{v=localStorage.getItem('hv_view')}catch(e){}v=v||'m'}
+  ['m','p'].forEach(k=>{const b=$('hv-'+k),t=$('hv-b-'+k);if(b)b.style.display=k===v?'':'none';if(t)t.classList.toggle('on',k===v)});}
 function pace(){const box=$('pace');if(!box)return;
   const td=today(),ym=td.slice(0,7),N=+td.slice(8);
   const ymAdd=(m,k)=>{const x=new Date(+m.slice(0,4),+m.slice(5,7)-1+k,1);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}`;};
