@@ -68,6 +68,7 @@ svg text{font-size:11px;fill:var(--muted)}
 .iqc{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.iqb{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:16px;padding:6px 11px;font-size:13px;font-family:inherit}
 .iqb.on{background:var(--acc);border-color:var(--acc);color:#fff}.iqb small{opacity:.7}.iqs{font-size:13px;margin:4px 0 6px;line-height:1.6}
 .iqg{display:flex;align-items:center;gap:8px;margin:8px 0 6px}.iqg small{color:var(--muted)}.iqok{color:var(--ok,#0d9488);font-weight:700;font-size:13px;white-space:nowrap}.ph.out{opacity:.55}
+.ph{position:relative;-webkit-user-select:none;user-select:none}.ph img{-webkit-touch-callout:none;pointer-events:none}.phdel{position:absolute;left:8px;right:8px;top:30%;z-index:2;padding:12px 0;background:#dc2626;color:#fff;border:0;border-radius:10px;font:inherit;font-size:16px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .iqd{font-size:13px;font-weight:700;margin:12px 0 6px;padding-top:8px;border-top:1px solid var(--line)}.iqd small{font-weight:500;color:var(--muted)}
 #phprev img{width:72px;height:72px;object-fit:cover;border-radius:8px;margin:0 6px 6px 0}
 #signc{display:block;width:100%;background:#fff;border:2px dashed var(--line);border-radius:12px;touch-action:none}
@@ -161,7 +162,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='35967f01da';(function(){var last=Date.now();
+<script>window.HG_VER='38f912c3b1';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -1101,11 +1102,12 @@ function iqRender(){if(!IDX)return iqLoad();iqMerge();
       h+=`<div class="iqg"><div style="flex:1;min-width:0"><b>${esc(short(x.p))}</b> <small>${esc(ms)}${ms?' · ':''}${g.length}장</small></div>`+
         (o?`<span class="iqok">✅ 출고 ${esc(o.o.slice(5,16).replace('-','/'))}</span><button class="iqb" onclick="iqOut('${x.d}','${esc(pk(x.p))}',false)">취소</button>`
           :`<button class="iqb on" onclick="iqOut('${x.d}','${esc(pk(x.p))}',true)">📦 출고완료</button>`)+`</div><div class="phg">`;}
-    h+=`<div class="ph${x.o?' out':''}" onclick="iqOpen(${x.id})"><img data-id="${x.id}"${TH[x.id]?` src="${esc(TH[x.id])}"`:''} alt=""><div><b>${esc(short(x.p))}</b> ${esc(x.m||'')}${x.m?' · ':''}${esc((x.at||'').slice(11,16))}</div></div>`;});
+    h+=`<div class="ph${x.o?' out':''}" data-id="${x.id}" onclick="iqTap(${x.id})">${DEL===x.id?`<button class="phdel" onclick="event.stopPropagation();iqDel(${x.id})">🗑 지우기</button>`:''}<img data-id="${x.id}"${TH[x.id]?` src="${esc(TH[x.id])}"`:''} alt=""><div><b>${esc(short(x.p))}</b> ${esc(x.m||'')}${x.m?' · ':''}${esc((x.at||'').slice(11,16))}</div></div>`;});
   if(cg)h+='</div>';
   if(l.length>IQ_N)h+=`<button class="iqb" style="width:100%;margin-top:10px;padding:10px" onclick="IQ_N+=60;iqRender()">더 보기 (${l.length-IQ_N}장 더)</button>`;
   $('ph-list').innerHTML=h||`<div class="empty">${IDX.length?'찾는 입고 사진이 없어요':'아직 사진이 없어요'}</div>`;
   const need=show.filter(x=>!(x.id in TH)).map(x=>x.id);
+  iqLP();
   if(need.length)iqRun('photoThumbs',need).then(m=>{need.forEach(id=>{TH[id]=(m||{})[id]||'';});
     document.querySelectorAll('#ph-list img[data-id]').forEach(im=>{const t=TH[im.dataset.id];if(t&&!im.getAttribute('src'))im.src=t;});}).catch(()=>{});}
 // 12/7 사장님 "찍은 입고에 사진 더 넣으려면": 사진 창 '📷 추가' → 업체·메모·입고일 그대로 채우고 카메라 바로 열기
@@ -1122,6 +1124,21 @@ async function iqOut(d,k,on){const g=IDX.filter(y=>y.d===d&&pk(y.p)===k);if(!g.l
   busy(true,'저장 중…');
   iqRun('photoOut',g.map(y=>y.id),on).then(at=>{busy(false);g.forEach(y=>y.o=at||'');iqRender();toast(on?'📦 출고완료 표시했어요':'출고완료를 취소했어요');})
     .catch(e=>{busy(false);toast('실패: '+e.message);});}
+// 12/7 사장님: 잘못 찍은 입고 사진은 길게 누르면 '🗑 지우기' → 그걸 한 번 더 누르면 지움 (5초 지나면 버튼 사라짐, PC 원본은 그대로)
+let DEL=0,_lp=0,_lpSkip=false;
+function iqLP(){const L=$('ph-list');if(L._lp)return;L._lp=1;
+  L.addEventListener('contextmenu',e=>{if(e.target.closest('.ph'))e.preventDefault();});
+  L.addEventListener('pointerdown',e=>{const c=e.target.closest('.ph[data-id]');if(!c||e.target.closest('.phdel'))return;
+    clearTimeout(_lp);const id=+c.dataset.id;c._xy=[e.clientX,e.clientY];
+    _lp=setTimeout(()=>{_lpSkip=true;DEL=id;iqRender();try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}
+      setTimeout(()=>{if(DEL===id){DEL=0;iqRender();}},5000);},600);});
+  ['pointerup','pointercancel'].forEach(t=>L.addEventListener(t,()=>{clearTimeout(_lp);if(_lpSkip)setTimeout(()=>_lpSkip=false,400);}));  // 길게 누른 뒤 손 뗄 때의 누름은 무시
+  L.addEventListener('pointermove',e=>{const c=e.target.closest('.ph[data-id]');if(c&&c._xy&&Math.hypot(e.clientX-c._xy[0],e.clientY-c._xy[1])>12)clearTimeout(_lp);});
+  L.addEventListener('scroll',()=>clearTimeout(_lp),true);}
+function iqTap(id){if(_lpSkip){_lpSkip=false;return;}if(DEL){DEL=0;iqRender();return;}iqOpen(id);}
+function iqDel(id){if(_lpSkip){_lpSkip=false;return;}const x=IDX.find(y=>y.id===id);if(!x)return;busy(true,'지우는 중…');
+  iqRun('photoDel',id).then(()=>{busy(false);DEL=0;IDX=IDX.filter(y=>y.id!==id);PHOTOS=PHOTOS.filter(y=>y.id!==id);delete TH[id];iqRender();
+    toast(`${short(x.p)} 사진을 지웠어요 (PC 원본은 그대로)`);}).catch(e=>{busy(false);toast('실패: '+e.message);});}
 function iqOpen(id){const x=IDX.find(y=>y.id===id);if(!x)return;
   if(!PHOTOS.some(p=>p.id===id))PHOTOS.push({id,k:'in',p:x.p,d:x.d,m:x.m,at:x.at,th:TH[id]||'',full:x.full});
   phOpen(id);}
