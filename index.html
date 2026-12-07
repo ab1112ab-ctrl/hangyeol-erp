@@ -1008,7 +1008,8 @@ async function phPick(inp){let fs=[...inp.files];inp.value='';if(!fs.length)retu
   const room=PH_MAX-PH_NEW.length;if(room<=0)return toast('사진은 3장까지예요');
   if(fs.length>room)toast(`3장까지라 최근 ${room}장만 넣었어요`);
   fs=fs.sort((a,b)=>b.lastModified-a.lastModified).slice(0,room);busy(true,'사진 준비 중…');  // 최근에 찍은 것부터
-  try{for(const f of fs)PH_NEW.push({data:await shrink(f,1600,.8),thumb:await shrink(f,200,.6)});}catch(e){toast(e.message);}
+  try{for(const f of fs){let th=await shrink(f,360,.72);if(th.length>44000)th=await shrink(f,280,.55);  // 12/7 화질: 작은 그림 200→360px
+    PH_NEW.push({data:await shrink(f,2400,.85),view:await shrink(f,1280,.78),thumb:th});}}catch(e){toast(e.message);}
   busy(false);phPrev();if(!$('ph-p').value)$('ph-p').focus();}
 function phPrev(){const n=PH_NEW.length;
   $('phprev').innerHTML=PH_NEW.map((x,i)=>`<img src="${x.thumb}" onclick="PH_NEW.splice(${i},1);phPrev()">`).join('')+
@@ -1023,14 +1024,14 @@ async function phSave(){if(BUSY)return;if(!PH_NEW.length)return toast('먼저 �
   const m=$('ph-m').value.trim(),all=PH_NEW.slice();let ok=0;
   for(let i=0;i<all.length;i++){busy(true,`올리는 중… ${i+1}/${all.length}`);
     try{const r=await new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)
-      .photoAdd({kind:'in',partner:p,memo:m,date:today(),data:all[i].data,thumb:all[i].thumb}));
+      .photoAdd({kind:'in',partner:p,memo:m,date:today(),data:all[i].data,view:all[i].view,thumb:all[i].thumb}));
       PHOTOS.unshift(r);PH_NEW.splice(PH_NEW.indexOf(all[i]),1);ok++;}
     catch(e){busy(false);toast('올리기 실패: '+e.message);break;}}
   busy(false);if(ok){toast(`📷 ${ok}장 저장했어요`);$('ph-m').value='';phPrev();phRender();}}
 function phRender(){iqLoad();}  // 12/7: 최근 사진 목록 → 🔎 입고 조회(아래 iq…)
 function phOpen(id){const x=PHOTOS.find(p=>p.id===id);if(!x)return;
   $('phv-t').textContent=`${short(x.p)} · ${x.at}${x.m?' · '+x.m:''}`;$('phv-img').src=x.th;$('phview').style.display='flex';
-  $('phv-s').textContent=x.full?'원본 불러오는 중…':'원본은 공장 PC E:\\입고사진 폴더에 있어요 (여기는 작은 그림)';
+  $('phv-s').textContent=x.full?'원본 불러오는 중…':'원본은 공장 PC E:\\입고사진 폴더에 있어요 (예전 사진은 작은 그림만)';
   $('phv-del').onclick=async()=>{if(!await ask('이 사진을 지울까요?\n(PC에 이미 받은 원본은 그대로 있어요)'))return;
     google.script.run.withSuccessHandler(()=>{PHOTOS=PHOTOS.filter(p=>p.id!==id);if(IDX)IDX=IDX.filter(p=>p.id!==id);$('phview').style.display='none';phRender();toast('지웠어요');})
       .withFailureHandler(e=>toast('실패: '+e.message)).photoDel(id);};
