@@ -107,7 +107,9 @@ function call(fn,args,ok,bad){
   .then(function(r){return r.json()})
   .then(function(j){
     if(j.ok){if(fn==='getMobileData'){try{localStorage.setItem('hg_data',JSON.stringify(j.res))}catch(e){}}ok&&ok(j.res);}
-    else{if(j.error==='열쇠'){try{localStorage.removeItem('hg_key')}catch(e){}askKey();}bad&&bad(new Error(j.error||'실패'));}
+    else{if(j.error==='없는 기능'&&fn==='getMobileData'&&!/tab\.html$/.test(location.pathname)){  // 갤탭 열쇠로 주인 화면을 열었음 → 갤탭 화면으로
+        try{localStorage.setItem('hg_role','tab');localStorage.removeItem('hg_data')}catch(e){}location.replace('tab.html');return;}
+      if(j.error==='열쇠'){try{localStorage.removeItem('hg_key')}catch(e){}askKey();}bad&&bad(new Error(j.error||'실패'));}
   })
   .catch(function(){bad&&bad(new Error('인터넷 연결을 확인해 주세요'))});
 }
@@ -246,7 +248,7 @@ function items(){if(_items)return _items;const m=new Map();
   TX.forEach(t=>t.it.forEach(i=>{const k=pk(t.p)+'|'+i[0].trim()+'|'+i[1].trim();let x=m.get(k);
     if(!x){x={p:t.p,n:i[0].trim(),s:i[1].trim(),u:0,d:t.d,c:0,h:[]};m.set(k,x);}
     x.c++;if(!x.u&&i[3])x.u=i[3];if(x.h.length<12)x.h.push([t.d,i[2],i[3]]);}));
-  return _items=[...m.values()];}
+  _items=[...m.values()];_items.forEach((x,i)=>{x.i=i;x.k=pk(x.p);});return _items;}  // x.i·x.k 미리 (목록 그릴 때 indexOf·pk 반복 안 하게)
 
 function go(p){document.querySelectorAll('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));
   document.querySelectorAll('nav button[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
@@ -275,11 +277,11 @@ function resetStmt(confirmFirst){const go_=()=>{$('s-p').value='';$('s-d').value
   if(confirmFirst&&rowsOf().some(r=>r.name))return ask('입력한 내용을 지울까요?','지우기').then(ok=>ok&&go_());go_();}
 // 오른쪽: 고른 거래처 품목(없으면 전체) — 지금 쓰는 품명 칸 글자로 거름
 function rList(){const p=$('s-p').value.trim(),hasP=p&&known(p),f=FILT;
-  let l=items().filter(x=>!hasP||pk(x.p)===pk(p));if(f)l=l.filter(x=>hasText(x.n+' '+x.s,f));
+  const pp=pk(p);let l=items().filter(x=>!hasP||x.k===pp);if(f)l=l.filter(x=>hasText(x.n+' '+x.s,f));
   if(hasP&&!l.length&&f)l=items().filter(x=>hasText(x.n+' '+x.s,f));
   $('r-t').textContent=hasP?`${short(p)} 품목`:'품목 찾기';$('r-n').textContent=l.length?l.length+'개':'';
   $('r-h').style.display=hasP||f?'none':'block';
-  $('r-list').innerHTML=(hasP||f)?(l.length?l.slice(0,40).map((x,i)=>`<div class="li tap" onclick="rPick(${items().indexOf(x)})"><div class="m"><div class="n">${esc(x.n)} ${x.s?`<span class="sp">${esc(x.s)}</span>`:''}</div><div class="d">${hasP?'':esc(short(x.p))+' · '}최근 ${md(x.d)} · ${x.c}번</div></div><div class="v">${x.u?won(x.u)+'원':'-'}</div></div>`).join('')
+  $('r-list').innerHTML=(hasP||f)?(l.length?l.slice(0,40).map((x,i)=>`<div class="li tap" onclick="rPick(${x.i})"><div class="m"><div class="n">${esc(x.n)} ${x.s?`<span class="sp">${esc(x.s)}</span>`:''}</div><div class="d">${hasP?'':esc(short(x.p))+' · '}최근 ${md(x.d)} · ${x.c}번</div></div><div class="v">${x.u?won(x.u)+'원':'-'}</div></div>`).join('')
     :'<div class="empty">예전 품목이 없어요 — 왼쪽에 직접 적어 주세요</div>'):'';}
 function rPick(i){const x=items()[i];if(!x)return;  // 품명을 치던 줄이면 그 줄, 아니면 빈 줄, 없으면 새 줄
   let d=FILT&&FOCUS&&FOCUS.isConnected?FOCUS:[...$('s-items').children].find(e=>!e.querySelector('.n').value);
@@ -382,7 +384,7 @@ let OPEN=-1;
 function iRender(){const q=$('i-q').value.trim(),all=items();
   const l=q?all.filter(x=>hasAll(short(x.p)+' '+pk(x.p)+' '+x.n+' '+x.s,q)):all.slice(0,60);
   $('i-list').innerHTML=l.length?`<table class="t"><tr><th>거래처</th><th>품목</th><th>규격</th><th class="r">최근 단가</th><th class="r">최근</th><th class="r">횟수</th></tr>`+
-    l.slice(0,200).map(x=>{const i=all.indexOf(x);return `<tr class="tap" onclick="OPEN=OPEN===${i}?-1:${i};iRender()"><td>${esc(short(x.p))}</td><td><b>${esc(x.n)}</b>${OPEN===i?`<div class="hist">${x.h.map(h=>`${md(h[0])} · ${h[1]?h[1]+'개 × ':''}${h[2]?won(h[2])+'원':'-'}`).join('<br>')}</div>`:''}</td><td class="sp">${esc(x.s)}</td><td class="r"><b>${x.u?won(x.u):'-'}</b></td><td class="r">${md(x.d)}</td><td class="r">${x.c}</td></tr>`;}).join('')+'</table>'
+    l.slice(0,200).map(x=>{const i=x.i;return `<tr class="tap" onclick="OPEN=OPEN===${i}?-1:${i};iRender()"><td>${esc(short(x.p))}</td><td><b>${esc(x.n)}</b>${OPEN===i?`<div class="hist">${x.h.map(h=>`${md(h[0])} · ${h[1]?h[1]+'개 × ':''}${h[2]?won(h[2])+'원':'-'}`).join('<br>')}</div>`:''}</td><td class="sp">${esc(x.s)}</td><td class="r"><b>${x.u?won(x.u):'-'}</b></td><td class="r">${md(x.d)}</td><td class="r">${x.c}</td></tr>`;}).join('')+'</table>'
     +(l.length>200?`<div class="empty">200개까지만 보여요 — 글자를 더 넣어 주세요</div>`:'')+(q?'':'<div class="empty">최근 품목 60개 · 거래처나 품목을 검색하세요</div>')
     :'<div class="empty">찾는 품목이 없어요</div>';}
 
@@ -391,8 +393,17 @@ function iRender(){const q=$('i-q').value.trim(),all=items();
 if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(r=>r.pushManager&&r.pushManager.getSubscription()).then(s=>s&&s.unsubscribe()).catch(()=>{});
 $('s-d').value=today();addRow();
 try{const c=localStorage.getItem('hg_tab');if(c)setData(JSON.parse(c));}catch(e){}
-go((()=>{try{return localStorage.getItem('tab_page')||'stmt'}catch(e){return 'stmt'}})());
-reloadAll();setInterval(()=>{if(!document.hidden&&!BUSY)reloadAll();},10*60000);
+go('stmt');  // 12/7 사장님: 열면 늘 명세서 입력부터
+// 12/7: 5분 동안 안 만지면 벽 화면으로 (입력하던 게 있거나 창이 떠 있으면 안 감 — 쓰던 것 안 날아가게)
+let LAST=Date.now();['pointerdown','keydown','input'].forEach(k=>addEventListener(k,()=>LAST=Date.now(),true));
+const IDLE_MIN=5;
+function untouched(){const s=$('p-stmt').classList.contains('on');
+  if(s&&($('s-p').value.trim()||rowsOf().some(r=>r.name||r.qty||r.price)))return false;
+  if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
+  return ![...document.querySelectorAll('#signov,#askov,#busy')].some(e=>e.style.display&&e.style.display!=='none');}
+setInterval(()=>{if(!document.hidden&&!BUSY&&Date.now()-LAST>IDLE_MIN*60000&&untouched())location.href='wall.html?idle=1';},30000);
+// 새 데이터는 손 놓고 1분 지났을 때만 받음 (입력 중에 목록이 다시 그려져 버벅이지 않게)
+reloadAll();setInterval(()=>{if(!document.hidden&&!BUSY&&Date.now()-LAST>60000)reloadAll();},10*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadPhotos();});
 </script>
 </body></html>
