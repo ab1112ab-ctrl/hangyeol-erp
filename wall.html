@@ -131,15 +131,23 @@ function paint(w){const s=w.sched,td=ymd(new Date());
   const b=w.beat,gap=b&&b.at?(Date.now()-b.at)/60000:1e9,c=gap<15?'var(--ok)':gap<40?'var(--warn)':'var(--red)';
   $('pc').innerHTML=`<span class="dot" style="background:${c}"></span>공장 PC ${gap<15?'정상':gap<1e8?Math.round(gap)+'분째 소식 없음':'?'}`;}
 function load(){google.script.run.withSuccessHandler(w=>{try{localStorage.setItem('hg_wall',JSON.stringify(w))}catch(e){}paint(w);}).withFailureHandler(()=>{}).tabWall();}
-function fs(){const e=document.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen||(()=>{})).call(e);}
+function fs(){const e=document.documentElement;try{const p=(e.requestFullscreen||e.webkitRequestFullscreen).call(e,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{});}catch(x){}}
 // 화면 안 꺼지게 (이 화면이 앞에 있을 때만)
-let WL=null;async function wake(){try{if('wakeLock' in navigator&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>WL=null);}}catch(e){}}
+// 12/7 배터리: 밤(21~7시)엔 화면 켜 두기를 풀어서 갤탭 화면이 저절로 꺼짐
+const night=()=>{const h=new Date().getHours();return h>=21||h<7;};
+setInterval(()=>{if(night()&&WL){WL.release();WL=null;}else if(!night())wake();},60000);
+let WL=null;async function wake(){try{if(night())return;if('wakeLock' in navigator&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>WL=null);}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();load();}});
 addEventListener('click',wake);
 tick();setInterval(tick,15000);
 try{const c=localStorage.getItem('hg_wall');if(c)paint(JSON.parse(c));}catch(e){}
 load();wake();setInterval(load,3*60000);
-// 12/7: 갤탭 화면에서 안 만져서 넘어온 벽 화면(?idle=1) → 아무 데나 누르면 다시 입력 화면
-if(/[?&]idle=1/.test(location.search))addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();location.replace('tab.html');},true);
+// 12/7: 갤탭 화면 위에 덮어 띄운 벽 화면(?embed=1) / 안 만져서 넘어온 벽 화면(?idle=1) → 아무 데나 누르면 다시 입력 화면
+const EMBED=/[?&]embed=1/.test(location.search),IDLE=/[?&]idle=1/.test(location.search);
+const back=()=>EMBED?parent.postMessage('wall-close','*'):location.replace('tab.html');
+if(EMBED){document.querySelectorAll('.top .r button').forEach(b=>b.style.display='none');}   // 전체 화면은 바깥 페이지가 이미 함
+document.querySelectorAll('a[href="./"]').forEach(a=>a.addEventListener('click',e=>{if(EMBED){e.preventDefault();back();}}));
+if(EMBED||IDLE)addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();back();},true);
+else addEventListener('pointerdown',()=>{if(!document.fullscreenElement&&!document.webkitFullscreenElement)fs();},true);  // 따로 연 벽 화면: 처음 누르면 저절로 전체 화면
 </script>
 </body></html>
