@@ -214,7 +214,10 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   <section class="page" id="p-photo">
     <div class="card">
       <h3><span>📷 입고 사진<span class="u">물건 들어오면 찍고 업체 고르기</span></span></h3>
-      <label class="big pri" style="display:block;text-align:center;margin-bottom:10px">📷 사진 찍기 / 고르기<input type="file" id="ph-file" accept="image/*" capture="environment" multiple style="display:none" onchange="phPick(this)"></label>
+      <!-- 12/7 사장님: 최대 3장, 최근 사진에서 고르기 따로 (capture가 있으면 바로 카메라만 열려서) -->
+      <div id="ph-btns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+        <label class="big pri" style="display:block;text-align:center">📷 찍기 <span class="phc"></span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="phPick(this)"></label>
+        <label class="big" style="display:block;text-align:center">🖼 최근 사진에서<input type="file" accept="image/*" multiple style="display:none" onchange="phPick(this)"></label></div>
       <div id="phprev"></div>
       <label class="fl">업체<input id="ph-p" autocomplete="off" placeholder="업체 이름 (자음만 가능)" oninput="phSug()" onfocus="phSug()" onblur="setTimeout(()=>$('ph-sug').innerHTML='',200)"></label>
       <div id="ph-sug" style="margin:-6px 0 10px"></div>
@@ -1001,11 +1004,18 @@ function shrink(file,max,q){return new Promise((res,rej)=>{const u=URL.createObj
   im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');
     c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
     URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',q));};im.onerror=()=>rej(new Error('사진을 못 읽었어요'));im.src=u;});}
-async function phPick(inp){const fs=[...inp.files];inp.value='';if(!fs.length)return;busy(true,'사진 준비 중…');
+const PH_MAX=3;  // 12/7 사장님: 입고 사진은 한 번에 3장까지
+async function phPick(inp){let fs=[...inp.files];inp.value='';if(!fs.length)return;
+  const room=PH_MAX-PH_NEW.length;if(room<=0)return toast('사진은 3장까지예요');
+  if(fs.length>room)toast(`3장까지라 최근 ${room}장만 넣었어요`);
+  fs=fs.sort((a,b)=>b.lastModified-a.lastModified).slice(0,room);busy(true,'사진 준비 중…');  // 최근에 찍은 것부터
   try{for(const f of fs)PH_NEW.push({data:await shrink(f,1600,.8),thumb:await shrink(f,200,.6)});}catch(e){toast(e.message);}
-  busy(false);$('phprev').innerHTML=PH_NEW.map((x,i)=>`<img src="${x.thumb}" onclick="PH_NEW.splice(${i},1);this.remove()">`).join('')+
-    (PH_NEW.length?`<div style="font-size:12px;color:var(--muted);margin-bottom:8px">${PH_NEW.length}장 · 사진을 누르면 빠져요</div>`:'');
-  if(!$('ph-p').value)$('ph-p').focus();}
+  busy(false);phPrev();if(!$('ph-p').value)$('ph-p').focus();}
+function phPrev(){const n=PH_NEW.length;
+  $('phprev').innerHTML=PH_NEW.map((x,i)=>`<img src="${x.thumb}" onclick="PH_NEW.splice(${i},1);phPrev()">`).join('')+
+    (n?`<div style="font-size:13px;color:var(--muted);margin-bottom:8px">${n}/3장 · 사진을 누르면 빠져요${n<PH_MAX?' · 더 찍어도 돼요':''}</div>`:'');
+  document.querySelectorAll('#ph-btns .phc').forEach(s=>s.textContent=n?`(${n}/3)`:'');
+  document.querySelectorAll('#ph-btns label').forEach(l=>{l.style.opacity=n>=PH_MAX?.4:1;l.style.pointerEvents=n>=PH_MAX?'none':'';});}
 function phSug(){const q=$('ph-p').value.trim(),box=$('ph-sug');
   const l=q?partnerNames().filter(n=>n!==q&&(hasText(short(n),q)||hasText(pk(n),pk(q)))).slice(0,8):partnerNames().slice(0,8);
   box.innerHTML=l.map(n=>`<button class="btn" style="margin:0 6px 6px 0;padding:8px 11px;font-size:14px" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="$('ph-p').value=this.dataset.n;$('ph-sug').innerHTML=''" data-n="${esc(n)}">${esc(n)}</button>`).join('');}
@@ -1017,7 +1027,7 @@ async function phSave(){if(BUSY)return;if(!PH_NEW.length)return toast('먼저 �
       .photoAdd({kind:'in',partner:p,memo:m,date:today(),data:all[i].data,thumb:all[i].thumb}));
       PHOTOS.unshift(r);PH_NEW.splice(PH_NEW.indexOf(all[i]),1);ok++;}
     catch(e){busy(false);toast('올리기 실패: '+e.message);break;}}
-  busy(false);if(ok){toast(`📷 ${ok}장 저장했어요`);$('ph-m').value='';$('phprev').innerHTML='';phRender();}}
+  busy(false);if(ok){toast(`📷 ${ok}장 저장했어요`);$('ph-m').value='';phPrev();phRender();}}
 function phRender(){iqLoad();}  // 12/7: 최근 사진 목록 → 🔎 입고 조회(아래 iq…)
 function phOpen(id){const x=PHOTOS.find(p=>p.id===id);if(!x)return;
   $('phv-t').textContent=`${short(x.p)} · ${x.at}${x.m?' · '+x.m:''}`;$('phv-img').src=x.th;$('phview').style.display='flex';
