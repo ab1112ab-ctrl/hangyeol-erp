@@ -835,7 +835,10 @@ function delTx(id,btn){const t=TX.find(x=>x.id===id);if(!t)return;
   busy(true,'지우는 중…');
   google.script.run.withSuccessHandler(()=>{busy(false);TX=TX.filter(x=>x.id!==id);$('notebox').style.display='none';render();
       toast('삭제했어요 (PC ERP 휴지통에서 되살릴 수 있어요)');})
-    .withFailureHandler(e=>{busy(false);toast('삭제 실패: '+e.message);}).mobileDeleteTx(id);}
+    // 12/7: 응답을 못 받아도 서버에선 지워졌을 수 있음(고정훈 TB 건) → 실패면 장부를 다시 불러와 실제 상태를 보여 줌
+    .withFailureHandler(e=>{busy(false);$('notebox').style.display='none';
+      if(/찾을 수 없/.test(e.message)){TX=TX.filter(x=>x.id!==id);render();return toast('이미 지워진 거래예요');}
+      toast('확인 중… ('+e.message+')');load();}).mobileDeleteTx(id);}
 const NOTE_TPL='숫돌: \nRPM: \n이송·절입: \n요령·주의: ';
 // 값 안 적은 줄('RPM:'만 있는 줄)은 빼고 저장
 function noteClean(s){return s.split('\n').filter(l=>!/^\s*(숫돌|RPM|이송·절입|요령·주의)\s*:\s*$/.test(l)).join('\n').trim();}
