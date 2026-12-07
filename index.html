@@ -67,6 +67,7 @@ svg text{font-size:11px;fill:var(--muted)}
 .ph b{display:block;font-size:12px}
 .iqc{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.iqb{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:16px;padding:6px 11px;font-size:13px;font-family:inherit}
 .iqb.on{background:var(--acc);border-color:var(--acc);color:#fff}.iqb small{opacity:.7}.iqs{font-size:13px;margin:4px 0 6px;line-height:1.6}
+.iqg{display:flex;align-items:center;gap:8px;margin:8px 0 6px}.iqg small{color:var(--muted)}.iqok{color:var(--ok,#0d9488);font-weight:700;font-size:13px;white-space:nowrap}.ph.out{opacity:.55}
 .iqd{font-size:13px;font-weight:700;margin:12px 0 6px;padding-top:8px;border-top:1px solid var(--line)}.iqd small{font-weight:500;color:var(--muted)}
 #phprev img{width:72px;height:72px;object-fit:cover;border-radius:8px;margin:0 6px 6px 0}
 #signc{display:block;width:100%;background:#fff;border:2px dashed var(--line);border-radius:12px;touch-action:none}
@@ -225,7 +226,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
       <div style="font-size:12px;color:var(--muted);margin-top:8px">원본은 공장 PC(E:\입고사진)에 저장돼요. 그 업체 거래명세서를 누르면 사진이 같이 보여요.</div>
     </div>
     <div class="card"><h3>🔎 입고 조회 <small id="ph-n"></small></h3><input type="search" id="ph-q" placeholder="업체·메모 검색 (자음만 가능)" oninput="iqDeb()">
-      <div id="iq-per" class="iqc"></div><div id="iq-pt" class="iqc"></div><div id="iq-sum" class="iqs"></div>
+      <div id="iq-out" class="iqc"></div><div id="iq-per" class="iqc"></div><div id="iq-pt" class="iqc"></div><div id="iq-sum" class="iqs"></div>
       <div id="ph-list"><div class="empty">불러오는 중…</div></div></div>
   </section>
   <section class="page" id="p-month">
@@ -1039,10 +1040,10 @@ function phOpen(id){const x=PHOTOS.find(p=>p.id===id);if(!x)return;PH_CUR=id;
     .withFailureHandler(()=>{$('phv-s').textContent='원본을 못 불러왔어요';}).photoGet(id);}
 // ─── 12/7 🔎 입고 조회 (사장님 "언제 입고됐는지 찾기 편하게"): 입고 사진 전체(photoIndex)를 업체·기간·메모로 찾고 날짜별로 묶어 보기
 // 작은 그림은 화면에 보이는 것만 photoThumbs로 받음 (전체를 받으면 무거워서)
-let IDX=null,TH={},IQ_PER='all',IQ_P='',IQ_N=60,IQ_AT=0,_iqT=0;
+let IDX=null,TH={},IQ_PER='all',IQ_P='',IQ_N=60,IQ_AT=0,_iqT=0,IQ_OUT='all';  // IQ_OUT: all·in(출고 전)·out(출고완료)
 const iqRun=(fn,...a)=>new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a));
 function iqLoad(force){if(!force&&IDX&&Date.now()-IQ_AT<60000)return iqRender();
-  iqRun('photoIndex').then(l=>{IDX=(l||[]).map(r=>({id:r[0],p:r[1],d:r[2],m:r[3],at:r[4],full:!!r[5]}));IQ_AT=Date.now();iqRender();})
+  iqRun('photoIndex').then(l=>{IDX=(l||[]).map(r=>({id:r[0],p:r[1],d:r[2],m:r[3],at:r[4],full:!!r[5],o:r[6]||''}));IQ_AT=Date.now();iqRender();})
     .catch(e=>{if(!IDX)$('ph-list').innerHTML=`<div class="empty">불러오기 실패: ${esc(e.message)}</div>`;});}
 // 방금 찍은 사진(PHOTOS)도 목록에 넣고, 그 작은 그림은 다시 안 받게
 function iqMerge(){const s=new Set(IDX.map(x=>x.id));let add=false;
@@ -1059,11 +1060,16 @@ function iqRange(){const t=new Date(),td=today();
   return['',''];}
 function iqDay(d){const x=new Date(d+'T00:00:00');return `${x.getMonth()+1}월 ${x.getDate()}일 (${'일월화수목금토'[x.getDay()]})`+(d===today()?' · 오늘':'');}
 function iqDeb(){clearTimeout(_iqT);_iqT=setTimeout(()=>{IQ_N=60;iqRender();},250);}
-function iqSet(k,v){if(k==='per')IQ_PER=IQ_PER===v?'all':v;else IQ_P=IQ_P===v?'':v;IQ_N=60;iqRender();}
+function iqSet(k,v){if(k==='per')IQ_PER=IQ_PER===v?'all':v;else if(k==='out')IQ_OUT=IQ_OUT===v?'all':v;else IQ_P=IQ_P===v?'':v;IQ_N=60;iqRender();}
 function iqRender(){if(!IDX)return iqLoad();iqMerge();
   const q=$('ph-q').value.trim(),[a,b]=iqRange();
   const inPer=IDX.filter(x=>!a||(x.d>=a&&x.d<=b));
-  const l=inPer.filter(x=>(!IQ_P||pk(x.p)===IQ_P)&&(!q||hasText(x.p+' '+x.m,q)));
+  const l0=inPer.filter(x=>(!IQ_P||pk(x.p)===IQ_P)&&(!q||hasText(x.p+' '+x.m,q)));
+  const l=l0.filter(x=>IQ_OUT==='all'||(IQ_OUT==='out')===!!x.o);
+  // 12/7 출고: 입고(업체·입고일) 단위 묶음 수
+  const gk=x=>x.d+'|'+pk(x.p),gN=a=>new Set(a.map(gk)).size;
+  $('iq-out').innerHTML=`<button class="iqb${IQ_OUT==='in'?' on':''}" onclick="iqSet('out','in')">🏭 출고 전 <small>${gN(l0.filter(x=>!x.o))}</small></button>`+
+    `<button class="iqb${IQ_OUT==='out'?' on':''}" onclick="iqSet('out','out')">✅ 출고완료 <small>${gN(l0.filter(x=>x.o))}</small></button>`;
   // 기간 버튼 + 📅 날짜 고르기
   const isDay=/^\d{4}/.test(IQ_PER);
   $('iq-per').innerHTML=[['all','전체'],['today','오늘'],['week','이번 주'],['month','이번 달'],['last','지난달'],['m3','3개월']]
@@ -1078,12 +1084,16 @@ function iqRender(){if(!IDX)return iqLoad();iqMerge();
   const days=[...new Set(l.map(x=>x.d))];
   $('ph-n').textContent=l.length?`${days.length}일 · ${l.length}장`:'';
   $('iq-sum').innerHTML=(IQ_P||q)&&l.length?`📦 <b>${esc(IQ_P?short(l[0].p):q)}</b> 입고 <b>${days.length}번</b> · 마지막 <b>${iqDay(days[0])}</b>`+(days.length>1?`<br><span style="color:var(--muted)">처음 ${iqDay(days[days.length-1])}</span>`:''):'';
-  // 날짜별로 묶기
-  const show=l.slice(0,IQ_N);let h='',cur='';
-  show.forEach(x=>{if(x.d!==cur){if(cur)h+='</div>';cur=x.d;const dl=l.filter(y=>y.d===x.d);
-      h+=`<div class="iqd">${iqDay(x.d)} <small>${new Set(dl.map(y=>pk(y.p))).size}곳 · ${dl.length}장</small></div><div class="phg">`;}
-    h+=`<div class="ph" onclick="iqOpen(${x.id})"><img data-id="${x.id}"${TH[x.id]?` src="${esc(TH[x.id])}"`:''} alt=""><div><b>${esc(short(x.p))}</b> ${esc(x.m||'')}${x.m?' · ':''}${esc((x.at||'').slice(11,16))}</div></div>`;});
-  if(cur)h+='</div>';
+  // 날짜별로 묶고, 그 안에서 업체(=한 입고)마다 출고 버튼
+  const show=l.slice(0,IQ_N);let h='',cur='',cg='';
+  show.forEach(x=>{if(x.d!==cur){if(cg)h+='</div>';cg='';cur=x.d;const dl=l.filter(y=>y.d===x.d);
+      h+=`<div class="iqd">${iqDay(x.d)} <small>${new Set(dl.map(y=>pk(y.p))).size}곳 · ${dl.length}장</small></div>`;}
+    if(gk(x)!==cg){if(cg)h+='</div>';cg=gk(x);const g=IDX.filter(y=>gk(y)===cg),o=g.find(y=>y.o),ms=[...new Set(g.map(y=>y.m).filter(Boolean))].join(', ');
+      h+=`<div class="iqg"><div style="flex:1;min-width:0"><b>${esc(short(x.p))}</b> <small>${esc(ms)}${ms?' · ':''}${g.length}장</small></div>`+
+        (o?`<span class="iqok">✅ 출고 ${esc(o.o.slice(5,16).replace('-','/'))}</span><button class="iqb" onclick="iqOut('${x.d}','${esc(pk(x.p))}',false)">취소</button>`
+          :`<button class="iqb on" onclick="iqOut('${x.d}','${esc(pk(x.p))}',true)">📦 출고완료</button>`)+`</div><div class="phg">`;}
+    h+=`<div class="ph${x.o?' out':''}" onclick="iqOpen(${x.id})"><img data-id="${x.id}"${TH[x.id]?` src="${esc(TH[x.id])}"`:''} alt=""><div><b>${esc(short(x.p))}</b> ${esc(x.m||'')}${x.m?' · ':''}${esc((x.at||'').slice(11,16))}</div></div>`;});
+  if(cg)h+='</div>';
   if(l.length>IQ_N)h+=`<button class="iqb" style="width:100%;margin-top:10px;padding:10px" onclick="IQ_N+=60;iqRender()">더 보기 (${l.length-IQ_N}장 더)</button>`;
   $('ph-list').innerHTML=h||`<div class="empty">${IDX.length?'찾는 입고 사진이 없어요':'아직 사진이 없어요'}</div>`;
   const need=show.filter(x=>!(x.id in TH)).map(x=>x.id);
@@ -1097,6 +1107,12 @@ function phMore(){const x=PHOTOS.find(p=>p.id===PH_CUR)||(IDX||[]).find(p=>p.id=
   $('ph-p').value=x.p;$('ph-m').value=x.m||'';PH_D={p:x.p,d:x.d};window.scrollTo(0,0);
   toast(`${short(x.p)} ${x.d.slice(5).replace('-','/')} 입고에 사진 추가`);
   const b=document.querySelector('#ph-btns input[capture]');if(b&&PH_NEW.length<PH_MAX)b.click();}
+// 12/7 사장님: 출고완료 (거래명세서 사인을 받으니 사진은 안 찍음) — 그 업체·입고일 사진 전부에 표시
+async function iqOut(d,k,on){const g=IDX.filter(y=>y.d===d&&pk(y.p)===k);if(!g.length)return;
+  if(!await ask(`${short(g[0].p)} ${d.slice(5).replace('-','/')} 입고 (${g.length}장)\n${on?'출고완료로 표시할까요?':'출고완료를 취소할까요?'}`))return;
+  busy(true,'저장 중…');
+  iqRun('photoOut',g.map(y=>y.id),on).then(at=>{busy(false);g.forEach(y=>y.o=at||'');iqRender();toast(on?'📦 출고완료 표시했어요':'출고완료를 취소했어요');})
+    .catch(e=>{busy(false);toast('실패: '+e.message);});}
 function iqOpen(id){const x=IDX.find(y=>y.id===id);if(!x)return;
   if(!PHOTOS.some(p=>p.id===id))PHOTOS.push({id,k:'in',p:x.p,d:x.d,m:x.m,at:x.at,th:TH[id]||'',full:x.full});
   phOpen(id);}
