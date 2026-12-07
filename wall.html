@@ -71,7 +71,9 @@ function call(fn,args,ok,bad){
   .then(function(r){return r.json()})
   .then(function(j){
     if(j.ok){if(fn==='getMobileData'){try{localStorage.setItem('hg_data',JSON.stringify(j.res))}catch(e){}}ok&&ok(j.res);}
-    else{if(j.error==='열쇠'){try{localStorage.removeItem('hg_key')}catch(e){}askKey();}bad&&bad(new Error(j.error||'실패'));}
+    else{if(j.error==='없는 기능'&&fn==='getMobileData'&&!/tab\.html$/.test(location.pathname)){  // 갤탭 열쇠로 주인 화면을 열었음 → 갤탭 화면으로
+        try{localStorage.setItem('hg_role','tab');localStorage.removeItem('hg_data')}catch(e){}location.replace('tab.html');return;}
+      if(j.error==='열쇠'){try{localStorage.removeItem('hg_key')}catch(e){}askKey();}bad&&bad(new Error(j.error||'실패'));}
   })
   .catch(function(){bad&&bad(new Error('인터넷 연결을 확인해 주세요'))});
 }
@@ -137,5 +139,7 @@ addEventListener('click',wake);
 tick();setInterval(tick,15000);
 try{const c=localStorage.getItem('hg_wall');if(c)paint(JSON.parse(c));}catch(e){}
 load();wake();setInterval(load,3*60000);
+// 12/7: 갤탭 화면에서 안 만져서 넘어온 벽 화면(?idle=1) → 아무 데나 누르면 다시 입력 화면
+if(/[?&]idle=1/.test(location.search))addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();location.replace('tab.html');},true);
 </script>
 </body></html>
