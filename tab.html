@@ -382,7 +382,8 @@ async function phPick(inp){let fs=[...inp.files];inp.value='';if(!fs.length)retu
   const room=PH_MAX-PH_NEW.length;if(room<=0)return toast('사진은 3장까지예요');
   if(fs.length>room)toast(`3장까지라 최근 ${room}장만 넣었어요`);
   fs=fs.sort((a,b)=>b.lastModified-a.lastModified).slice(0,room);busy(true,'사진 준비 중…');  // 최근에 찍은 것부터
-  try{for(const f of fs)PH_NEW.push({data:await shrink(f,1600,.8),thumb:await shrink(f,200,.6)});}catch(e){toast(e.message);}
+  try{for(const f of fs){let th=await shrink(f,360,.72);if(th.length>44000)th=await shrink(f,280,.55);  // 12/7 화질: 작은 그림 200→360px
+    PH_NEW.push({data:await shrink(f,2400,.85),view:await shrink(f,1280,.78),thumb:th});}}catch(e){toast(e.message);}
   busy(false);phPrev();if(!$('ph-p').value)$('ph-p').focus();}
 function phPrev(){const n=PH_NEW.length;
   $('phprev').innerHTML=PH_NEW.map((x,i)=>`<img src="${x.thumb}" onclick="PH_NEW.splice(${i},1);phPrev()">`).join('')+
@@ -396,7 +397,7 @@ async function phSave(){if(BUSY)return;if(!PH_NEW.length)return toast('먼저 �
   const p=$('ph-p').value.trim();if(!p)return toast('업체를 골라 주세요');
   const m=$('ph-m').value.trim(),all=PH_NEW.slice();let ok=0;
   for(let i=0;i<all.length;i++){busy(true,`올리는 중… ${i+1}/${all.length}`);
-    try{const r=await run('photoAdd',{kind:'in',partner:p,memo:m,date:today(),data:all[i].data,thumb:all[i].thumb});
+    try{const r=await run('photoAdd',{kind:'in',partner:p,memo:m,date:today(),data:all[i].data,view:all[i].view,thumb:all[i].thumb});
       PHOTOS.unshift(r);PH_NEW.splice(PH_NEW.indexOf(all[i]),1);ok++;}
     catch(e){busy(false);toast('올리기 실패: '+e.message);break;}}
   busy(false);if(ok){toast(`📷 ${ok}장 저장했어요`);$('ph-m').value='';$('ph-p').value='';phPrev();phRender();}}
