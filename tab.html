@@ -87,7 +87,7 @@ table.t tr.tap:active{background:var(--chip)}
 .stdoc td{padding:9px 8px;border:1px solid #cfd4dc}.stdoc td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.stdoc td.u{color:#2563eb}.stdoc td.a{color:#dc2626;font-weight:700}
 .stdoc .tot{text-align:right;font-size:19px;font-weight:800;margin-top:10px}.stdoc .tot small{font-size:13px;color:#666;font-weight:500}
 .stdoc .sg{display:flex;align-items:center;gap:12px;margin-top:14px;border-top:1px dashed #cfd4dc;padding-top:12px;font-size:15px;color:#444}.stdoc .sg img{max-height:80px;max-width:60%}
-</style><meta name="theme-color" content="#1d1f24"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><title>한결연마 작업장</title><script>try{if(/k=/.test(location.hash)){localStorage.setItem('hg_role','tab');['hg_data','hg_seen','hv_view'].forEach(function(k){localStorage.removeItem(k)});}}catch(e){}</script><script>
+</style><meta name="theme-color" content="#1d1f24"><link rel="manifest" href="manifest-tab.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><title>한결연마 작업장</title><script>try{if(/k=/.test(location.hash)){localStorage.setItem('hg_role','tab');['hg_data','hg_seen','hv_view'].forEach(function(k){localStorage.removeItem(k)});}}catch(e){}</script><script>
 (function(){
 function ls(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
 function key(){return ls('hg_key')}
@@ -137,7 +137,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='d6e7daba25';(function(){var last=Date.now();
+<script>window.HG_VER='35967f01da';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -236,7 +236,7 @@ setInterval(chk,5*60000);document.addEventListener('visibilitychange',function()
   <div class="row"><button class="big" id="ask-n">취소</button><button class="big pri" id="ask-y">확인</button></div></div></div>
 <div class="ov" id="phov" style="background:rgba(0,0,0,.92);flex-direction:column" onclick="this.style.display='none'">
   <div id="phv-t" style="color:#fff;font-size:16px;padding:12px"></div><img id="phv-img" style="max-width:96%;max-height:84%"><div id="phv-s" style="color:#bbb;font-size:14px;padding:8px"></div>
-  <button class="big pri" style="padding:12px 26px" onclick="event.stopPropagation();phMore()">📷 이 입고에 사진 추가</button></div>
+  <button class="big pri" style="flex:0 0 auto;padding:14px 30px;margin-top:6px" onclick="event.stopPropagation();phMore()">📷 이 입고에 사진 추가</button></div>
 <div id="busy"><div id="busy-t">저장 중…</div></div>
 <div id="msg"></div>
 <script>
@@ -577,6 +577,7 @@ setInterval(()=>{if(!document.hidden&&!BUSY&&!$('wallf')&&Date.now()-LAST>IDLE_M
 // 12/7: 전체 화면 저절로 — 브라우저는 손가락으로 누를 때만 전체 화면을 허락해서, 아무 데나 처음 누를 때 켬.
 // 벽 화면은 같은 페이지 위에 덮어 띄움(iframe) → 페이지가 안 바뀌니 전체 화면이 그대로 유지됨
 function fsOn(){const e=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement)return;
+  if(matchMedia('(display-mode: fullscreen)').matches)return;  // 12/7: 전체 화면 앱으로 설치했으면 크롬 전체 화면을 안 부름 (안내 문구 안 뜨게)
   try{const p=(e.requestFullscreen||e.webkitRequestFullscreen).call(e,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{});}catch(x){}}
 addEventListener('pointerdown',fsOn,true);
 function wallOpen(){if($('wallf'))return;const f=document.createElement('iframe');f.id='wallf';f.src='wall.html?idle=1&embed=1';
