@@ -133,7 +133,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   <button data-p="photo" onclick="go('photo')"><b>📷</b>입고</button>
   <button data-p="partner" onclick="go('partner')"><b>🏢</b>거래처</button>
   <button data-p="item" onclick="go('item')"><b>🔧</b>품목</button>
-  <button class="end" onclick="location.href='wall.html'"><b>📺</b>벽 화면</button>
+  <button class="end" onclick="wallOpen()"><b>📺</b>벽 화면</button>
   <button onclick="reloadAll(true)"><b>🔄</b>새로</button>
 </nav>
 <div class="main">
@@ -401,7 +401,16 @@ function untouched(){const s=$('p-stmt').classList.contains('on');
   if(s&&($('s-p').value.trim()||rowsOf().some(r=>r.name||r.qty||r.price)))return false;
   if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
   return ![...document.querySelectorAll('#signov,#askov,#busy')].some(e=>e.style.display&&e.style.display!=='none');}
-setInterval(()=>{if(!document.hidden&&!BUSY&&Date.now()-LAST>IDLE_MIN*60000&&untouched())location.href='wall.html?idle=1';},30000);
+setInterval(()=>{if(!document.hidden&&!BUSY&&!$('wallf')&&Date.now()-LAST>IDLE_MIN*60000&&untouched())wallOpen();},30000);
+// 12/7: 전체 화면 저절로 — 브라우저는 손가락으로 누를 때만 전체 화면을 허락해서, 아무 데나 처음 누를 때 켬.
+// 벽 화면은 같은 페이지 위에 덮어 띄움(iframe) → 페이지가 안 바뀌니 전체 화면이 그대로 유지됨
+function fsOn(){const e=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement)return;
+  try{const p=(e.requestFullscreen||e.webkitRequestFullscreen).call(e,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{});}catch(x){}}
+addEventListener('pointerdown',fsOn,true);
+function wallOpen(){if($('wallf'))return;const f=document.createElement('iframe');f.id='wallf';f.src='wall.html?idle=1&embed=1';
+  f.allow='screen-wake-lock; fullscreen';f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:300;background:#000';
+  const ae=document.activeElement;if(ae&&ae.blur)ae.blur();document.body.appendChild(f);}
+addEventListener('message',e=>{if(e.data==='wall-close'&&$('wallf')){$('wallf').remove();LAST=Date.now();go('stmt');}});
 // 새 데이터는 손 놓고 1분 지났을 때만 받음 (입력 중에 목록이 다시 그려져 버벅이지 않게)
 reloadAll();setInterval(()=>{if(!document.hidden&&!BUSY&&Date.now()-LAST>60000)reloadAll();},10*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadPhotos();});
