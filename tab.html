@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- 🏭 한결연마 작업장 갤탭 화면 (2026-12-07 사장님: 갤탭은 나중에 직원도 쓸 수 있음 → 매출·미수 같은 내부 정보 없이)
-     📄 명세서 발급(저장 + 공장 프린터 인쇄 / + 바로 사인) · ✍ 사인 받기 · 📷 입고 · 🏢 거래처 · 🔧 품목·단가 조회 · 📺 벽 화면
+     📄 명세서 발급(저장 + 공장 프린터 인쇄 / + 바로 사인) · ✍ 사인 받기 · 📷 입고 · 🏢 거래처 · 🔎 조회(발행한 명세서 보기·고치기·지우기 / 품목·단가) · 📺 벽 화면
+     (12/7 v26: 고치기·지우기는 갤탭에서 발행한 TB… 명세서만, 계산서·입금 전 — 서버 tabUpdateTx/tabDeleteTx가 다시 확인)
      서버는 갤탭 전용 열쇠(Code.gs v25 TAB_KEY)로 tabData(품목·단가만)·mobileSaveTx·mobileQueuePrint(명세서만)·photo*만 부를 수 있음.
      make_webapp.py가 site\tab.html로 만듦 (google.script.run 바꿔 끼움). 처음 한 번 tab.html#k=갤탭열쇠 로 열면 이 기기는 늘 이 화면 -->
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -74,6 +75,14 @@ table.t tr.tap:active{background:var(--chip)}
 #busy{display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);align-items:center;justify-content:center}
 #busy div{background:var(--card);border-radius:16px;padding:22px 34px;font-size:19px;font-weight:800}
 @media (orientation:portrait){.two{grid-template-columns:1fr}}
+.btn.qm{flex:1;padding:14px 0;font-size:18px}.btn.qm.on{background:var(--chip);color:var(--acc);border-color:var(--acc)}
+.stdoc{background:#fff;color:#111;border:1px solid #cfd4dc;border-radius:12px;padding:18px 20px}
+.stdoc h1{text-align:center;font-size:26px;letter-spacing:8px;margin-bottom:2px}.stdoc .sb{text-align:center;color:#2563eb;font-size:14px;margin-bottom:14px}
+.stdoc .hd{display:flex;justify-content:space-between;gap:10px;font-size:16px;margin-bottom:10px}.stdoc .hd b{font-size:20px}
+.stdoc table{width:100%;border-collapse:collapse;font-size:16px}.stdoc th{background:#eef2ff;color:#1e3a8a;font-size:14px;padding:8px;border:1px solid #cfd4dc}
+.stdoc td{padding:9px 8px;border:1px solid #cfd4dc}.stdoc td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.stdoc td.u{color:#2563eb}.stdoc td.a{color:#dc2626;font-weight:700}
+.stdoc .tot{text-align:right;font-size:19px;font-weight:800;margin-top:10px}.stdoc .tot small{font-size:13px;color:#666;font-weight:500}
+.stdoc .sg{display:flex;align-items:center;gap:12px;margin-top:14px;border-top:1px dashed #cfd4dc;padding-top:12px;font-size:15px;color:#444}.stdoc .sg img{max-height:80px;max-width:60%}
 </style><meta name="theme-color" content="#1d1f24"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><title>한결연마 작업장</title><script>try{if(/k=/.test(location.hash)){localStorage.setItem('hg_role','tab');['hg_data','hg_seen','hv_view'].forEach(function(k){localStorage.removeItem(k)});}}catch(e){}</script><script>
 (function(){
 function ls(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
@@ -132,7 +141,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   <button data-p="sign" onclick="go('sign')"><b>✍</b>사인</button>
   <button data-p="photo" onclick="go('photo')"><b>📷</b>입고</button>
   <button data-p="partner" onclick="go('partner')"><b>🏢</b>거래처</button>
-  <button data-p="item" onclick="go('item')"><b>🔧</b>품목</button>
+  <button data-p="item" onclick="go('item')"><b>🔎</b>조회</button>
   <button class="end" onclick="wallOpen()"><b>📺</b>벽 화면</button>
   <button onclick="reloadAll(true)"><b>🔄</b>새로</button>
 </nav>
@@ -141,6 +150,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   <section class="page" id="p-stmt"><div class="two">
     <div class="card">
       <h2>📄 거래명세서 발급 <small>저장하면 공장 프린터로 인쇄돼요</small></h2>
+      <div id="s-edit" style="display:none;background:#fff4e0;color:#92400e;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-weight:700;align-items:center;gap:10px">✏ <span id="s-edit-t" style="flex:1"></span><button class="btn" onclick="resetStmt(true)">고치기 그만</button></div>
       <label class="fl">거래처<input id="s-p" autocomplete="off" placeholder="업체 이름 (자음만: ㅈㅎㅈㄱ)" oninput="debP()" onfocus="sugP()" onblur="setTimeout(()=>$('s-sug').innerHTML='',250)"></label>
       <div class="chips" id="s-sug"></div>
       <label class="fl" style="max-width:260px">날짜<input id="s-d" type="date"></label>
@@ -182,9 +192,13 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
     <div id="pt-list" class="grid2"></div>
   </section>
 
-  <!-- 🔧 품목·단가 조회 -->
+  <!-- 🔎 조회 (12/7): 발행한 거래명세서(보기·고치기·지우기) / 품목·단가 -->
   <section class="page" id="p-item">
-    <div class="card"><h2>🔧 품목 · 단가 조회 <small>최근 2년 거래명세서 · 줄을 누르면 날짜별 단가</small></h2>
+    <div class="row" style="margin-bottom:12px"><button class="btn qm" id="q-m-tx" onclick="qMode('tx')">📄 발행한 명세서</button><button class="btn qm" id="q-m-it" onclick="qMode('it')">🔧 품목 · 단가</button></div>
+    <div class="card" id="q-tx"><h2>📄 발행한 거래명세서 <small>누르면 명세서 보기 · 갤탭에서 발행한 것만 고치기·지우기</small></h2>
+      <input type="search" id="x-q" placeholder="업체·품목 검색 (예: 제현, ㅈㅎ, SKD11)" oninput="debX()" style="margin-bottom:10px">
+      <div id="x-list"></div></div>
+    <div class="card" id="q-it"><h2>🔧 품목 · 단가 조회 <small>최근 2년 거래명세서 · 줄을 누르면 날짜별 단가</small></h2>
       <input type="search" id="i-q" placeholder="거래처나 품목 (예: 제현 SKD11, ㅈㅎ 평탄도)" oninput="debI()" style="margin-bottom:10px">
       <div id="i-list"></div></div>
   </section>
@@ -198,6 +212,10 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   <div style="font-size:15px;color:var(--muted);margin:8px 0">위 칸에 손가락이나 S펜으로 서명해 주세요. 저장하면 거래명세서의 '인수자 서명' 칸에 들어가요.</div>
   <div class="row"><button class="big" onclick="signClear()">지우기</button><button class="big pri" onclick="signSave()">저장</button></div>
 </div>
+<!-- 발행한 거래명세서 보기 (12/7) -->
+<div class="ov" id="stov"><div class="card" style="max-width:780px;max-height:92%;overflow:auto">
+  <div id="st-doc"></div>
+  <div class="row" style="flex-wrap:wrap;margin-top:16px" id="st-btns"></div></div></div>
 <div class="ov" id="askov"><div class="card"><div id="ask-m" style="font-size:18px;line-height:1.6;white-space:pre-wrap;margin-bottom:18px"></div>
   <div class="row"><button class="big" id="ask-n">취소</button><button class="big pri" id="ask-y">확인</button></div></div></div>
 <div class="ov" id="phov" style="background:rgba(0,0,0,.92);flex-direction:column" onclick="this.style.display='none'">
@@ -254,7 +272,7 @@ function go(p){document.querySelectorAll('.page').forEach(s=>s.classList.toggle(
   document.querySelectorAll('nav button[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   try{localStorage.setItem('tab_page',p)}catch(e){}paint(p);$('signov').style.display='none';
   if(p==='sign'||p==='photo')loadPhotos();}
-function paint(p){({stmt:()=>{rList();},sign:gRender,photo:phRender,partner:ptRender,item:iRender}[p]||(()=>{}))();}
+function paint(p){({stmt:()=>{rList();},sign:gRender,photo:phRender,partner:ptRender,item:()=>qMode(QMODE)}[p]||(()=>{}))();}
 
 // ─── 📄 거래명세서 발급 ───
 function sugP(){const q=$('s-p').value.trim();
@@ -273,8 +291,12 @@ const num=s=>Number(String(s||'').replace(/[^\d]/g,''))||0;
 function rowsOf(){return [...$('s-items').children].map(d=>{const [n,s,q,u]=d.querySelectorAll('input');return {name:n.value.trim(),spec:s.value.trim(),qty:num(q.value),price:num(u.value),el:d};});}
 function sSum(){let t=0;rowsOf().forEach(r=>{const a=r.qty*r.price;t+=a;r.el.querySelector('.a').textContent=a?won(a):'';});
   $('s-sum').innerHTML=t?`공급가 합계 ${won(t)}원 <small>(VAT 별도)</small>`:'';}
-function resetStmt(confirmFirst){const go_=()=>{$('s-p').value='';$('s-d').value=today();$('s-items').innerHTML='';addRow();FOCUS=null;FILT='';rList();};
-  if(confirmFirst&&rowsOf().some(r=>r.name))return ask('입력한 내용을 지울까요?','지우기').then(ok=>ok&&go_());go_();}
+function resetStmt(confirmFirst){const go_=()=>{$('s-p').value='';$('s-d').value=today();$('s-items').innerHTML='';addRow();FOCUS=null;FILT='';setEdit(null);rList();};
+  if(confirmFirst&&rowsOf().some(r=>r.name))return ask(EDIT?'고치던 것을 그만둘까요? (명세서는 그대로예요)':'입력한 내용을 지울까요?',EDIT?'그만두기':'지우기').then(ok=>ok&&go_());go_();}
+// 12/7 ✏ 고치는 중인 명세서 (조회 탭에서 '고치기' → 위 칸에 채움 → 저장하면 그 명세서가 바뀜)
+let EDIT=null;
+function setEdit(t){EDIT=t?{id:t.id,c:!!t.c}:null;$('s-edit').style.display=t?'flex':'none';
+  if(t)$('s-edit-t').textContent=`${short(t.p)} ${md(t.d)} 명세서 고치는 중`;}
 // 오른쪽: 고른 거래처 품목(없으면 전체) — 지금 쓰는 품명 칸 글자로 거름
 function rList(){const p=$('s-p').value.trim(),hasP=p&&known(p),f=FILT;
   const pp=pk(p);let l=items().filter(x=>!hasP||x.k===pp);if(f)l=l.filter(x=>hasText(x.n+' '+x.s,f));
@@ -293,15 +315,19 @@ async function saveStmt(sign){if(BUSY)return;
   const bad=rows.find(r=>!r.name||!r.qty||!r.price);if(bad)return toast('품명·수량·단가를 다 넣어 주세요');
   if(!known(p)&&!await ask(`'${p}'는 처음 보는 거래처예요.\n이름이 맞나요? (틀리면 장부에 따로 잡혀요)`,'맞아요, 저장'))return;
   const tot=rows.reduce((s,r)=>s+r.qty*r.price,0);
-  if(!await ask(`${p} · ${md(d)}\n${rows.map(r=>`${r.name}${r.spec?' '+r.spec:''}  ${r.qty}개 × ${won(r.price)}`).join('\n')}\n\n공급가 ${won(tot)}원 (VAT 별도)\n`+(sign?'저장하고 바로 사인 받을까요?\n(인쇄는 안 해요 · 필요하면 사인 탭 🖨)':'저장하고 공장 프린터로 인쇄할까요?'),sign?'저장 + 사인':'저장 + 인쇄'))return;
+  const ed=EDIT;
+  if(!await ask((ed?'✏ 명세서를 이렇게 고칠까요?\n\n':'')+`${p} · ${md(d)}\n${rows.map(r=>`${r.name}${r.spec?' '+r.spec:''}  ${r.qty}개 × ${won(r.price)}`).join('\n')}\n\n공급가 ${won(tot)}원 (VAT 별도)\n`+(sign?'저장하고 바로 사인 받을까요?\n(인쇄는 안 해요 · 필요하면 사인 탭 🖨)':'저장하고 공장 프린터로 인쇄할까요?'),(ed?'고쳐서 ':'')+(sign?'저장 + 사인':'저장 + 인쇄')))return;
   // 12/7: '저장 + 사인'은 인쇄 안 함 (사장님: 명세서는 미리 뽑아 두고 갤탭은 사인만, 인쇄 필요하면 사인 탭 🖨)
-  const f={partner:p,date:d,items:rows.map(r=>({name:r.name,spec:r.spec,qty:r.qty,price:r.price})),print:!sign,label:short(p)+' 거래명세서 (갤탭)'};
+  const f={partner:p,date:d,items:rows.map(r=>({name:r.name,spec:r.spec,qty:r.qty,price:r.price})),print:!sign,label:short(p)+' 거래명세서 (갤탭'+(ed?' 수정)':')')};
   busy(true);
-  try{let r=await run('mobileSaveTx',f);
-    if(r&&r.dup){busy(false);if(!await ask('같은 날 같은 업체·같은 금액 명세서가 이미 있어요.\n그래도 하나 더 저장할까요?','하나 더 저장'))return;busy(true);f.force=true;r=await run('mobileSaveTx',f);}
-    busy(false);
-    const t={id:r.id,d:d,p:p,it:rows.map(x=>[x.name,x.spec,x.qty,x.price])};TX.unshift(t);_names=null;_items=null;
-    resetStmt(false);toast(sign?'저장했어요 · 이제 사인해 주세요':'저장했어요 · 1분 안에 인쇄돼요');
+  try{let r,t;const it=rows.map(x=>[x.name,x.spec,x.qty,x.price]);
+    if(ed){f.id=ed.id;f.cash=ed.c;r=await run('tabUpdateTx',f);busy(false);
+      t=TX.find(x=>x.id===ed.id);if(t){t.p=p;t.d=d;t.it=it;}else{t={id:ed.id,no:'TB',d:d,p:p,it:it,c:ed.c};TX.unshift(t);}}
+    else{r=await run('mobileSaveTx',f);
+      if(r&&r.dup){busy(false);if(!await ask('같은 날 같은 업체·같은 금액 명세서가 이미 있어요.\n그래도 하나 더 저장할까요?','하나 더 저장'))return;busy(true);f.force=true;r=await run('mobileSaveTx',f);}
+      busy(false);t={id:r.id,no:'TB',d:d,p:p,it:it};TX.unshift(t);}
+    _names=null;_items=null;
+    resetStmt(false);toast((ed?'고쳤어요':'저장했어요')+(sign?' · 이제 사인해 주세요':' · 1분 안에 인쇄돼요'));
     if(sign){SIGN_AUTO=t.id;signOpen(t.id);}}
   catch(e){busy(false);toast('저장 실패: '+e.message);}}
 
@@ -379,7 +405,50 @@ function ptRender(){const q=$('pt-q').value.trim();
     return `<div class="pc"><div class="row" style="justify-content:space-between"><b>${esc(p[0])}</b><button class="btn" style="padding:8px 12px" onclick="itemFor('${esc(short(p[0])).replace(/'/g,'')}')">🔧 품목</button></div>
       <div class="l">${p[1]?'대표 '+esc(p[1])+'<br>':''}${p[2]?'📍 '+esc(p[2])+'<br>':''}${cs.length?'👤 '+cs.join('<br>👤 '):''}${p[4]||p[5]?`<br><span style="color:var(--muted)">🏭 ${esc(p[4])} · ${esc(String(p[5]).slice(0,40))}</span>`:''}</div></div>`;}).join('')
     :'<div class="empty">거래처가 없어요</div>';}
-function itemFor(n){$('i-q').value=n;go('item');}
+function itemFor(n){$('i-q').value=n;QMODE='it';go('item');}
+
+// ─── 🔎 조회: 발행한 거래명세서 (12/7) ───
+let QMODE='tx';
+function qMode(m){QMODE=m;$('q-tx').style.display=m==='tx'?'block':'none';$('q-it').style.display=m==='it'?'block':'none';
+  $('q-m-tx').classList.toggle('on',m==='tx');$('q-m-it').classList.toggle('on',m==='it');m==='tx'?xRender():iRender();}
+const debX=deb(()=>xRender());
+const canEdit=t=>/^TB/.test(t.no||'')&&!t.lk;          // 갤탭에서 발행 + 계산서·입금 전
+const stSum=t=>t.it.reduce((s,i)=>s+(i[2]*i[3]||0),0);
+function xRender(){const q=$('x-q').value.trim();
+  const l=TX.filter(t=>!q||hasText(short(t.p),q)||hasText(pk(t.p),pk(q))||t.it.some(i=>hasText(i[0]+' '+i[1],q)));
+  $('x-list').innerHTML=l.length?l.slice(0,80).map(t=>{const s=SIGNED.has(String(t.id)),sum=stSum(t);
+    return `<div class="li tap" onclick="stOpen(${t.id})"><div class="m"><div class="n" style="font-size:19px">${esc(t.p)}</div>
+      <div class="d">${md(t.d)}${t.d===today()?' (오늘)':''} · ${esc(t.it.map(i=>i[0]+(i[1]?' '+i[1]:'')+(i[2]?' '+i[2]+'개':'')).join(', '))}</div></div>
+      ${s?'<span class="tag ok">✍ 사인</span>':''}${/^TB/.test(t.no||'')?'<span class="tag" style="background:var(--chip);color:var(--acc)">갤탭</span>':''}
+      <div class="v">${sum?won(sum)+'원':''}</div></div>`;}).join('')+(l.length>80?'<div class="empty">80건까지만 보여요 — 업체로 검색하세요</div>':'')
+    :'<div class="empty">찾는 명세서가 없어요</div>';}
+function stOpen(id){const t=TX.find(x=>x.id===id);if(!t)return;const sum=stSum(t),sp=PHOTOS.find(x=>x.k==='sign'&&x.tx===String(id));
+  $('st-doc').innerHTML=`<div class="stdoc"><h1>거래명세서</h1><div class="sb">(공급받는자용)</div>
+    <div class="hd"><div><b>${esc(t.p)}</b> 귀하</div><div>${esc(t.d)}${t.no?' · No. '+esc(t.no):''}</div></div>
+    <table><tr><th>품목</th><th>수량</th><th>단가</th><th>공급가액</th></tr>${t.it.map(i=>`<tr><td>${esc(i[0])}${i[1]?' <span style="color:#2563eb">'+esc(i[1])+'</span>':''}</td>
+      <td class="r">${i[2]||''}</td><td class="r u">${i[3]?won(i[3]):''}</td><td class="r a">${i[2]*i[3]?won(i[2]*i[3]):''}</td></tr>`).join('')}</table>
+    <div class="tot">${sum?`공급가액 합계 ${won(sum)}원 <small>${t.c?'(현금)':'* VAT 별도'}</small>`:'<small>금액은 사무실 장부에 있어요 (공급가만 적은 명세서)</small>'}</div>
+    <div class="sg">인수자 서명 ${sp?'<img id="st-sign" alt="불러오는 중…">':'<span style="color:#999">아직 없음</span>'}</div></div>`;
+  const ed=canEdit(t);
+  $('st-btns').innerHTML=`<button class="big pri" onclick="stPrint(${id})">🖨 인쇄</button><button class="big ok" onclick="$('stov').style.display='none';signOpen(${id})">✍ 사인</button>`+
+    (ed?`<button class="big" onclick="stEdit(${id})">✏ 고치기</button><button class="big" style="color:var(--red)" onclick="stDel(${id})">🗑 지우기</button>`:'')+
+    `<button class="big" onclick="$('stov').style.display='none'">닫기</button>`+
+    (ed?'':`<div style="width:100%;font-size:14px;color:var(--muted);margin-top:6px">${/^TB/.test(t.no||'')?'계산서·입금 처리된 명세서라':'사무실에서 발행한 명세서라'} 고치기·지우기는 사무실 PC에서 해요</div>`);
+  $('stov').style.display='flex';
+  if(sp)run('photoGet',sp.id).then(d=>{const im=$('st-sign');if(im&&d)im.src=d;}).catch(()=>{});}
+function stPrint(id){const t=TX.find(x=>x.id===id);if(!t)return;
+  run('mobileQueuePrint',{kind:'stmt',txId:t.id,partner:t.p,label:short(t.p)+' 거래명세서 (갤탭 다시)'}).then(()=>toast('1분 안에 인쇄돼요')).catch(e=>toast('인쇄 요청 실패: '+e.message));}
+async function stEdit(id){const t=TX.find(x=>x.id===id);if(!t||!canEdit(t))return;
+  if(!EDIT&&rowsOf().some(r=>r.name)&&!await ask('명세서 칸에 쓰던 내용이 있어요.\n지우고 이 명세서를 불러올까요?','불러오기'))return;
+  $('stov').style.display='none';$('s-p').value=t.p;$('s-d').value=t.d;$('s-items').innerHTML='';
+  t.it.forEach(i=>addRow({n:i[0],s:i[1],q:i[2]||'',u:i[3]}));setEdit(t);FOCUS=null;FILT='';go('stmt');
+  toast('고친 뒤 저장 버튼을 눌러 주세요');}
+async function stDel(id){const t=TX.find(x=>x.id===id);if(!t||!canEdit(t)||BUSY)return;
+  if(!await ask(`${t.p} · ${md(t.d)} 명세서를 지울까요?\n(잘못 지웠으면 사무실 PC 휴지통에서 되살릴 수 있어요)`,'🗑 지우기'))return;
+  busy(true,'지우는 중…');
+  try{await run('tabDeleteTx',id);busy(false);TX=TX.filter(x=>x.id!==id);_names=null;_items=null;
+    if(EDIT&&EDIT.id===id)resetStmt(false);$('stov').style.display='none';xRender();toast('🗑 지웠어요');}
+  catch(e){busy(false);toast('지우기 실패: '+e.message);}}
 
 // ─── 🔧 품목·단가 조회 ───
 const debI=deb(()=>iRender());
@@ -403,7 +472,7 @@ const IDLE_MIN=5;
 function untouched(){const s=$('p-stmt').classList.contains('on');
   if(s&&($('s-p').value.trim()||rowsOf().some(r=>r.name||r.qty||r.price)))return false;
   if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
-  return ![...document.querySelectorAll('#signov,#askov,#busy')].some(e=>e.style.display&&e.style.display!=='none');}
+  return ![...document.querySelectorAll('#signov,#askov,#busy,#stov')].some(e=>e.style.display&&e.style.display!=='none');}
 setInterval(()=>{if(!document.hidden&&!BUSY&&!$('wallf')&&Date.now()-LAST>IDLE_MIN*60000&&untouched())wallOpen();},30000);
 // 12/7: 전체 화면 저절로 — 브라우저는 손가락으로 누를 때만 전체 화면을 허락해서, 아무 데나 처음 누를 때 켬.
 // 벽 화면은 같은 페이지 위에 덮어 띄움(iframe) → 페이지가 안 바뀌니 전체 화면이 그대로 유지됨
