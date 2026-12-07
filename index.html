@@ -140,7 +140,9 @@ function call(fn,args,ok,bad){
   .then(function(r){return r.json()})
   .then(function(j){
     if(j.ok){if(fn==='getMobileData'){try{localStorage.setItem('hg_data',JSON.stringify(j.res))}catch(e){}}ok&&ok(j.res);}
-    else{if(j.error==='열쇠'){try{localStorage.removeItem('hg_key')}catch(e){}askKey();}bad&&bad(new Error(j.error||'실패'));}
+    else{if(j.error==='없는 기능'&&fn==='getMobileData'&&!/tab\.html$/.test(location.pathname)){  // 갤탭 열쇠로 주인 화면을 열었음 → 갤탭 화면으로
+        try{localStorage.setItem('hg_role','tab');localStorage.removeItem('hg_data')}catch(e){}location.replace('tab.html');return;}
+      if(j.error==='열쇠'){try{localStorage.removeItem('hg_key')}catch(e){}askKey();}bad&&bad(new Error(j.error||'실패'));}
   })
   .catch(function(){bad&&bad(new Error('인터넷 연결을 확인해 주세요'))});
 }
