@@ -193,7 +193,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
 <!-- 사인 화면 (전체) -->
 <div class="ov" id="signov">
   <div class="row" style="margin-bottom:10px"><div style="flex:1"><div id="sg-t" style="font-size:22px;font-weight:800"></div><div id="sg-i" style="font-size:16px;color:var(--sub);margin-top:4px"></div></div>
-    <button class="btn" onclick="$('signov').style.display='none';if(SIGN_AUTO){SIGN_AUTO=0;toast('명세서는 저장됐어요 · 사인은 ✍ 사인 탭에서 나중에 (사인하면 인쇄)');}">✕ 닫기</button></div>
+    <button class="btn" onclick="$('signov').style.display='none';if(SIGN_AUTO){SIGN_AUTO=0;toast('명세서는 저장됐어요 · 사인은 ✍ 사인 탭에서 나중에');}">✕ 닫기</button></div>
   <canvas id="signc" width="1400" height="560"></canvas>
   <div style="font-size:15px;color:var(--muted);margin:8px 0">위 칸에 손가락이나 S펜으로 서명해 주세요. 저장하면 거래명세서의 '인수자 서명' 칸에 들어가요.</div>
   <div class="row"><button class="big" onclick="signClear()">지우기</button><button class="big pri" onclick="signSave()">저장</button></div>
@@ -293,8 +293,8 @@ async function saveStmt(sign){if(BUSY)return;
   const bad=rows.find(r=>!r.name||!r.qty||!r.price);if(bad)return toast('품명·수량·단가를 다 넣어 주세요');
   if(!known(p)&&!await ask(`'${p}'는 처음 보는 거래처예요.\n이름이 맞나요? (틀리면 장부에 따로 잡혀요)`,'맞아요, 저장'))return;
   const tot=rows.reduce((s,r)=>s+r.qty*r.price,0);
-  if(!await ask(`${p} · ${md(d)}\n${rows.map(r=>`${r.name}${r.spec?' '+r.spec:''}  ${r.qty}개 × ${won(r.price)}`).join('\n')}\n\n공급가 ${won(tot)}원 (VAT 별도)\n`+(sign?'저장하고 바로 사인 받을까요?\n(사인하면 사인 들어간 명세서가 인쇄돼요)':'저장하고 공장 프린터로 인쇄할까요?'),sign?'저장 + 사인':'저장 + 인쇄'))return;
-  // 12/7: '저장 + 사인'은 여기선 인쇄 안 함 → 사인 저장한 뒤 사인 들어간 명세서로 인쇄 (예전엔 사인 없는 게 먼저 나갔음)
+  if(!await ask(`${p} · ${md(d)}\n${rows.map(r=>`${r.name}${r.spec?' '+r.spec:''}  ${r.qty}개 × ${won(r.price)}`).join('\n')}\n\n공급가 ${won(tot)}원 (VAT 별도)\n`+(sign?'저장하고 바로 사인 받을까요?\n(인쇄는 안 해요 · 필요하면 사인 탭 🖨)':'저장하고 공장 프린터로 인쇄할까요?'),sign?'저장 + 사인':'저장 + 인쇄'))return;
+  // 12/7: '저장 + 사인'은 인쇄 안 함 (사장님: 명세서는 미리 뽑아 두고 갤탭은 사인만, 인쇄 필요하면 사인 탭 🖨)
   const f={partner:p,date:d,items:rows.map(r=>({name:r.name,spec:r.spec,qty:r.qty,price:r.price})),print:!sign,label:short(p)+' 거래명세서 (갤탭)'};
   busy(true);
   try{let r=await run('mobileSaveTx',f);
@@ -311,7 +311,7 @@ function gRender(){const q=$('g-q').value.trim(),from=new Date(Date.now()-14*864
   const l=TX.filter(t=>t.d>=from&&(!q||hasText(short(t.p),q)||hasText(pk(t.p),pk(q))));
   $('g-list').innerHTML=l.length?l.map(t=>{const s=SIGNED.has(String(t.id));
     return `<div class="li tap" onclick="signOpen(${t.id})"><div class="m"><div class="n" style="font-size:19px">${esc(t.p)}</div><div class="d">${md(t.d)}${t.d===today()?' (오늘)':''} · ${esc(t.it.map(i=>i[0]+(i[1]?' '+i[1]:'')+(i[2]?' '+i[2]+'개':'')).join(', '))}</div></div>
-      <span class="tag ${s?'ok':'no'}">${s?'✅ 사인 받음':'✍ 사인 받기'}</span></div>`;}).join(''):'<div class="empty">최근 2주 명세서가 없어요</div>';}
+      <span class="tag ${s?'ok':'no'}">${s?'✅ 사인 받음':'✍ 사인 받기'}</span>${s?`<button class="btn" style="margin-left:8px" onclick="event.stopPropagation();signPrint(${t.id})">🖨</button>`:''}</div>`;}).join(''):'<div class="empty">최근 2주 명세서가 없어요</div>';}
 let SIGN_ID=0,SIGN_N=0,SIGN_AUTO=0;
 function signOpen(id){const t=TX.find(x=>x.id===id);if(!t)return;SIGN_ID=id;
   $('sg-t').textContent=`${t.p} · ${md(t.d)}`+(SIGNED.has(String(id))?'  (이미 사인 있음 → 새로 받으면 바뀜)':'');
@@ -333,10 +333,11 @@ async function signSave(){if(BUSY)return;if(SIGN_N<8)return toast('서명을 해
   busy(true,'사인 저장 중…');
   try{const r=await run('photoAdd',{kind:'sign',txId:String(t.id),partner:t.p,date:t.d,data:o.toDataURL('image/png')});
     busy(false);PHOTOS.unshift(r);SIGNED.add(String(t.id));$('signov').style.display='none';gRender();
-    const auto=SIGN_AUTO===t.id;SIGN_AUTO=0;   // '저장 + 사인'으로 온 것 → 묻지 않고 사인 들어간 명세서 인쇄
-    if(auto||await ask('✍ 사인 저장했어요.\n사인 들어간 명세서를 공장 프린터로 인쇄할까요?','인쇄'))
-      run('mobileQueuePrint',{kind:'stmt',txId:t.id,partner:t.p,label:short(t.p)+' 명세서 (사인)'}).then(()=>toast('1분 안에 인쇄돼요')).catch(e=>toast('인쇄 요청 실패: '+e.message));}
+    SIGN_AUTO=0;toast('✍ 사인 저장했어요');}   // 12/7 사장님: 사인 뒤 인쇄는 묻지 않음 (필요하면 사인 탭 🖨)
   catch(e){busy(false);toast('저장 실패: '+e.message);}}
+function signPrint(id){const t=TX.find(x=>x.id===id);if(!t)return;
+  ask(`${t.p} · ${md(t.d)}\n사인 들어간 명세서를 공장 프린터로 인쇄할까요?`,'인쇄').then(ok=>ok&&
+    run('mobileQueuePrint',{kind:'stmt',txId:t.id,partner:t.p,label:short(t.p)+' 명세서 (사인)'}).then(()=>toast('1분 안에 인쇄돼요')).catch(e=>toast('인쇄 요청 실패: '+e.message)));}
 
 // ─── 📷 입고 ───
 let PH_NEW=[];
