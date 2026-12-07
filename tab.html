@@ -225,7 +225,8 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
 <div class="ov" id="askov"><div class="card"><div id="ask-m" style="font-size:18px;line-height:1.6;white-space:pre-wrap;margin-bottom:18px"></div>
   <div class="row"><button class="big" id="ask-n">취소</button><button class="big pri" id="ask-y">확인</button></div></div></div>
 <div class="ov" id="phov" style="background:rgba(0,0,0,.92);flex-direction:column" onclick="this.style.display='none'">
-  <div id="phv-t" style="color:#fff;font-size:16px;padding:12px"></div><img id="phv-img" style="max-width:96%;max-height:84%"><div id="phv-s" style="color:#bbb;font-size:14px;padding:8px"></div></div>
+  <div id="phv-t" style="color:#fff;font-size:16px;padding:12px"></div><img id="phv-img" style="max-width:96%;max-height:84%"><div id="phv-s" style="color:#bbb;font-size:14px;padding:8px"></div>
+  <button class="big pri" style="padding:12px 26px" onclick="event.stopPropagation();phMore()">📷 이 입고에 사진 추가</button></div>
 <div id="busy"><div id="busy-t">저장 중…</div></div>
 <div id="msg"></div>
 <script>
@@ -397,12 +398,12 @@ async function phSave(){if(BUSY)return;if(!PH_NEW.length)return toast('먼저 �
   const p=$('ph-p').value.trim();if(!p)return toast('업체를 골라 주세요');
   const m=$('ph-m').value.trim(),all=PH_NEW.slice();let ok=0;
   for(let i=0;i<all.length;i++){busy(true,`올리는 중… ${i+1}/${all.length}`);
-    try{const r=await run('photoAdd',{kind:'in',partner:p,memo:m,date:today(),data:all[i].data,view:all[i].view,thumb:all[i].thumb});
+    try{const r=await run('photoAdd',{kind:'in',partner:p,memo:m,date:PH_D&&pk(PH_D.p)===pk(p)?PH_D.d:today(),data:all[i].data,view:all[i].view,thumb:all[i].thumb});
       PHOTOS.unshift(r);PH_NEW.splice(PH_NEW.indexOf(all[i]),1);ok++;}
     catch(e){busy(false);toast('올리기 실패: '+e.message);break;}}
-  busy(false);if(ok){toast(`📷 ${ok}장 저장했어요`);$('ph-m').value='';$('ph-p').value='';phPrev();phRender();}}
+  busy(false);if(ok){toast(`📷 ${ok}장 저장했어요`);PH_D=null;$('ph-m').value='';$('ph-p').value='';phPrev();phRender();}}
 function phRender(){iqLoad();}  // 12/7: 최근 사진 목록 → 🔎 입고 조회(아래 iq…)
-function phOpen(id){const x=PHOTOS.find(p=>p.id===id);if(!x)return;$('phv-t').textContent=`${short(x.p)} · ${x.at}${x.m?' · '+x.m:''}`;
+function phOpen(id){const x=PHOTOS.find(p=>p.id===id);if(!x)return;PH_CUR=id;$('phv-t').textContent=`${short(x.p)} · ${x.at}${x.m?' · '+x.m:''}`;
   $('phv-img').src=x.th;$('phov').style.display='flex';$('phv-s').textContent=x.full?'원본 불러오는 중…':'원본은 공장 PC에 있어요 (여기는 작은 그림)';
   if(x.full)run('photoGet',id).then(d=>{if(d){$('phv-img').src=d;$('phv-s').textContent='';}else $('phv-s').textContent='원본은 공장 PC에 있어요';}).catch(()=>$('phv-s').textContent='원본을 못 불러왔어요');}
 
@@ -458,6 +459,14 @@ function iqRender(){if(!IDX)return iqLoad();iqMerge();
   const need=show.filter(x=>!(x.id in TH)).map(x=>x.id);
   if(need.length)iqRun('photoThumbs',need).then(m=>{need.forEach(id=>{TH[id]=(m||{})[id]||'';});
     document.querySelectorAll('#ph-list img[data-id]').forEach(im=>{const t=TH[im.dataset.id];if(t&&!im.getAttribute('src'))im.src=t;});}).catch(()=>{});}
+// 12/7 사장님 "찍은 입고에 사진 더 넣으려면": 사진 창 '📷 추가' → 업체·메모·입고일 그대로 채우고 카메라 바로 열기
+let PH_CUR=0,PH_D=null;
+function phMore(){const x=PHOTOS.find(p=>p.id===PH_CUR)||(IDX||[]).find(p=>p.id===PH_CUR);if(!x)return;
+  ['phview','phov'].forEach(i=>{if($(i))$(i).style.display='none';});
+  if(typeof go==='function'&&$('p-stmt'))go('photo');else if(typeof tab==='function')tab('photo');
+  $('ph-p').value=x.p;$('ph-m').value=x.m||'';PH_D={p:x.p,d:x.d};window.scrollTo(0,0);
+  toast(`${short(x.p)} ${x.d.slice(5).replace('-','/')} 입고에 사진 추가`);
+  const b=document.querySelector('#ph-btns input[capture]');if(b&&PH_NEW.length<PH_MAX)b.click();}
 function iqOpen(id){const x=IDX.find(y=>y.id===id);if(!x)return;
   if(!PHOTOS.some(p=>p.id===id))PHOTOS.push({id,k:'in',p:x.p,d:x.d,m:x.m,at:x.at,th:TH[id]||'',full:x.full});
   phOpen(id);}
