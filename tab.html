@@ -178,10 +178,9 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   <!-- 📷 입고 -->
   <section class="page" id="p-photo"><div class="two">
     <div class="card"><h2>📷 입고 사진</h2>
-      <!-- 12/7 사장님: 최대 3장, 최근 사진에서 고르기 따로 (capture가 있으면 바로 카메라만 열려서) -->
-      <div id="ph-btns" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
-        <label class="big pri" style="display:block;text-align:center">📷 찍기 <span class="phc"></span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="phPick(this)"></label>
-        <label class="big" style="display:block;text-align:center">🖼 최근 사진에서<input type="file" accept="image/*" multiple style="display:none" onchange="phPick(this)"></label></div>
+      <!-- 12/7 사장님: 최대 3장, ERP 찍기 버튼으로만 찍음 (앨범 고르기 버튼은 뺌) -->
+      <div id="ph-btns" style="display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:14px">
+        <label class="big pri" style="display:block;text-align:center">📷 사진 찍기 <span class="phc"></span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="phPick(this)"></label></div>
       <div id="phprev"></div>
       <label class="fl">업체<input id="ph-p" autocomplete="off" placeholder="업체 이름 (자음만 가능)" oninput="phSug()" onfocus="phSug()" onblur="setTimeout(()=>$('ph-sug').innerHTML='',250)"></label>
       <div class="chips" id="ph-sug"></div>
