@@ -161,7 +161,16 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-</head>
+<script>window.HG_VER='d6e7daba25';(function(){var last=Date.now();
+['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
+function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
+ try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
+  if(typeof untouched==='function'&&!untouched())return false;
+  var f=document.querySelectorAll('input:not([type=search]):not([type=file]):not([type=date]),textarea');
+  for(var i=0;i<f.length;i++)if(f[i].offsetParent&&f[i].value&&!f[i].readOnly)return false;}catch(e){return false}return true;}
+function chk(){fetch('ver.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){
+ v=(v||'').trim();if(v&&v!==window.HG_VER&&safe())location.reload();}).catch(function(){});}
+setInterval(chk,5*60000);document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(chk,1500)});})();</script></head>
 <body>
 <script>/* v41: 탭·휴대폰 구분 — 화면 짧은 쪽이 600 이상 + 손가락 화면이면 탭 (휴대폰은 360~430). 화면 그리기 전에 정함. 이 기기에서 '🖥'로 직접 바꿀 수도 있음 */
 (function(){let m='auto';try{m=localStorage.getItem('ui_mode')||'auto'}catch(e){}
