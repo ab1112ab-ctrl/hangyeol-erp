@@ -5,6 +5,7 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (u.origin !== location.origin || e.request.method !== 'GET') return;
+  if (u.pathname.endsWith('ver.txt')) return;  // 12/7 새 버전 확인은 늘 인터넷에서
   // 11/30: 화면(html)은 인터넷에서 먼저 새로 받음(4초 안에 안 오면 저장해 둔 것) — 예전엔 저장본을 먼저 띄워 새 버전이 두세 번 열어야 보였음
   const page = e.request.mode === 'navigate' || u.pathname.endsWith('/') || u.pathname.endsWith('.html');
   e.respondWith(caches.open(C).then(c => c.match(e.request, { ignoreSearch: true }).then(hit => {
