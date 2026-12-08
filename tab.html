@@ -63,6 +63,7 @@ label.fl input{margin-top:5px}
 .iqc{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.iqb{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:18px;padding:8px 14px;font-size:15px;font-family:inherit}
 .iqb.on{background:var(--acc);border-color:var(--acc);color:#fff}.iqb small{opacity:.7}.iqs{font-size:15px;margin:4px 0 8px;line-height:1.6}
 .iqg{display:flex;align-items:center;gap:8px;margin:8px 0 6px}.iqg small{color:var(--muted)}.iqok{color:var(--ok,#0d9488);font-weight:700;font-size:13px;white-space:nowrap}.ph.out{opacity:.55}
+.iqcm{margin:0 0 6px;font-size:14px;line-height:1.45}.iqcm>div{background:rgba(245,158,11,.14);color:inherit;border-left:3px solid #f59e0b;border-radius:6px;padding:5px 8px;margin:3px 0;white-space:pre-wrap;word-break:break-all}.iqcm small{color:var(--muted);font-size:11px;margin-left:4px}.iqcx{border:0;background:none;color:#9ca3af;font-size:13px;padding:0 4px;margin-left:4px;cursor:pointer}.iqcin{display:flex;gap:6px;align-items:flex-end;margin:0 0 8px}.iqcin textarea{flex:1;font-size:15px;padding:7px 9px;border:1px solid #f59e0b;border-radius:8px;resize:vertical;font-family:inherit}
 .ph{position:relative;-webkit-user-select:none;user-select:none}.ph img{-webkit-touch-callout:none;pointer-events:none}.phdel{position:absolute;left:8px;right:8px;top:30%;z-index:2;padding:12px 0;background:#dc2626;color:#fff;border:0;border-radius:10px;font:inherit;font-size:16px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .iqd{font-size:15px;font-weight:700;margin:14px 0 8px;padding-top:10px;border-top:1px solid var(--line)}.iqd small{font-weight:500;color:var(--muted)}
 #phprev img{width:96px;height:96px;object-fit:cover;border-radius:10px;margin:0 8px 8px 0}
@@ -138,7 +139,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='38f912c3b1';(function(){var last=Date.now();
+<script>window.HG_VER='15dee0425e';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -423,6 +424,7 @@ function phOpen(id){const x=PHOTOS.find(p=>p.id===id);if(!x)return;PH_CUR=id;$('
 let IDX=null,TH={},IQ_PER='all',IQ_P='',IQ_N=60,IQ_AT=0,_iqT=0,IQ_OUT='all';  // IQ_OUT: all·in(출고 전)·out(출고완료)
 const iqRun=(fn,...a)=>new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a));
 function iqLoad(force){if(!force&&IDX&&Date.now()-IQ_AT<60000)return iqRender();
+  iqRun('photoCmts').then(m=>{CM=m||{};if(IDX)iqRender();}).catch(()=>{});
   iqRun('photoIndex').then(l=>{IDX=(l||[]).map(r=>({id:r[0],p:r[1],d:r[2],m:r[3],at:r[4],full:!!r[5],o:r[6]||''}));IQ_AT=Date.now();iqRender();})
     .catch(e=>{if(!IDX)$('ph-list').innerHTML=`<div class="empty">불러오기 실패: ${esc(e.message)}</div>`;});}
 // 방금 찍은 사진(PHOTOS)도 목록에 넣고, 그 작은 그림은 다시 안 받게
@@ -444,7 +446,7 @@ function iqSet(k,v){if(k==='per')IQ_PER=IQ_PER===v?'all':v;else if(k==='out')IQ_
 function iqRender(){if(!IDX)return iqLoad();iqMerge();
   const q=$('ph-q').value.trim(),[a,b]=iqRange();
   const inPer=IDX.filter(x=>!a||(x.d>=a&&x.d<=b));
-  const l0=inPer.filter(x=>(!IQ_P||pk(x.p)===IQ_P)&&(!q||hasText(x.p+' '+x.m,q)));
+  const l0=inPer.filter(x=>(!IQ_P||pk(x.p)===IQ_P)&&(!q||hasText(x.p+' '+x.m+' '+iqCmtTxt(x),q)));
   const l=l0.filter(x=>IQ_OUT==='all'||(IQ_OUT==='out')===!!x.o);
   // 12/7 출고: 입고(업체·입고일) 단위 묶음 수
   const gk=x=>x.d+'|'+pk(x.p),gN=a=>new Set(a.map(gk)).size;
@@ -471,7 +473,7 @@ function iqRender(){if(!IDX)return iqLoad();iqMerge();
     if(gk(x)!==cg){if(cg)h+='</div>';cg=gk(x);const g=IDX.filter(y=>gk(y)===cg),o=g.find(y=>y.o),ms=[...new Set(g.map(y=>y.m).filter(Boolean))].join(', ');
       h+=`<div class="iqg"><div style="flex:1;min-width:0"><b>${esc(short(x.p))}</b> <small>${esc(ms)}${ms?' · ':''}${g.length}장</small></div>`+
         (o?`<span class="iqok">✅ 출고 ${esc(o.o.slice(5,16).replace('-','/'))}</span><button class="iqb" onclick="iqOut('${x.d}','${esc(pk(x.p))}',false)">취소</button>`
-          :`<button class="iqb on" onclick="iqOut('${x.d}','${esc(pk(x.p))}',true)">📦 출고완료</button>`)+`</div><div class="phg">`;}
+          :`<button class="iqb on" onclick="iqOut('${x.d}','${esc(pk(x.p))}',true)">📦 출고완료</button>`)+`<button class="iqb" title="메모" data-k="${esc(cg)}" onclick="iqCmtOpen(this.dataset.k)">💬</button></div>`+iqCmtHtml(cg)+`<div class="phg">`;}
     h+=`<div class="ph${x.o?' out':''}" data-id="${x.id}" onclick="iqTap(${x.id})">${DEL===x.id?`<button class="phdel" onclick="event.stopPropagation();iqDel(${x.id})">🗑 지우기</button>`:''}<img data-id="${x.id}"${TH[x.id]?` src="${esc(TH[x.id])}"`:''} alt=""><div><b>${esc(short(x.p))}</b> ${esc(x.m||'')}${x.m?' · ':''}${esc((x.at||'').slice(11,16))}</div></div>`;});
   if(cg)h+='</div>';
   if(l.length>IQ_N)h+=`<button class="iqb" style="width:100%;margin-top:10px;padding:10px" onclick="IQ_N+=60;iqRender()">더 보기 (${l.length-IQ_N}장 더)</button>`;
@@ -488,6 +490,18 @@ function phMore(){const x=PHOTOS.find(p=>p.id===PH_CUR)||(IDX||[]).find(p=>p.id=
   $('ph-p').value=x.p;$('ph-m').value=x.m||'';PH_D={p:x.p,d:x.d};window.scrollTo(0,0);
   toast(`${short(x.p)} ${x.d.slice(5).replace('-','/')} 입고에 사진 추가`);
   const b=document.querySelector('#ph-btns input[capture]');if(b&&PH_NEW.length<PH_MAX)b.click();}
+// 12/8 사장님: 입고 메모(코멘트) — 입고(업체·입고일)마다 여러 줄, PC·휴대폰·갤탭 같이 (서버 KV photo_cmt_v1)
+let CM={},CM_OPEN='',CM_TXT='';
+function iqCmtTxt(x){return (CM[x.d+'|'+pk(x.p)]||[]).map(c=>c.t).join(' ');}
+function iqCmtHtml(k){const l=CM[k]||[];let h='';
+  if(l.length)h+='<div class="iqcm">'+l.map(c=>`<div>💬 ${esc(c.t)}<small>${esc(c.by||'')} ${esc((c.at||'').slice(5,16).replace('-','/'))}</small><button class="iqcx" data-k="${esc(k)}" data-at="${esc(c.at)}" onclick="iqCmtDel(this.dataset.k,this.dataset.at)">✕</button></div>`).join('')+'</div>';
+  if(CM_OPEN===k)h+=`<div class="iqcin"><textarea id="iqc-in" rows="2" placeholder="메모 (예: 2개 흠집 있음, 금요일 출고)" oninput="CM_TXT=this.value">${esc(CM_TXT)}</textarea><button class="iqb on" onclick="iqCmtSave()">저장</button><button class="iqb" onclick="CM_OPEN='';iqRender()">닫기</button></div>`;
+  return h;}
+function iqCmtOpen(k){CM_OPEN=CM_OPEN===k?'':k;CM_TXT='';iqRender();if(CM_OPEN)setTimeout(()=>{const e=$('iqc-in');if(e)e.focus();},50);}
+function iqCmtSave(){const t=(($('iqc-in')||{}).value||'').trim();if(!t)return toast('메모를 적어 주세요');const k=CM_OPEN;busy(true,'저장 중…');
+  iqRun('photoCmt',k,t,'휴대폰','').then(l=>{busy(false);CM[k]=l;CM_OPEN='';CM_TXT='';iqRender();toast('💬 메모 저장했어요');}).catch(e=>{busy(false);toast('실패: '+e.message);});}
+async function iqCmtDel(k,at){if(!await ask('이 메모를 지울까요?'))return;busy(true,'지우는 중…');
+  iqRun('photoCmt',k,'','',at).then(l=>{busy(false);if(l&&l.length)CM[k]=l;else delete CM[k];iqRender();toast('메모를 지웠어요');}).catch(e=>{busy(false);toast('실패: '+e.message);});}
 // 12/7 사장님: 출고완료 (거래명세서 사인을 받으니 사진은 안 찍음) — 그 업체·입고일 사진 전부에 표시
 async function iqOut(d,k,on){const g=IDX.filter(y=>y.d===d&&pk(y.p)===k);if(!g.length)return;
   if(!await ask(`${short(g[0].p)} ${d.slice(5).replace('-','/')} 입고 (${g.length}장)\n${on?'출고완료로 표시할까요?':'출고완료를 취소할까요?'}`))return;
