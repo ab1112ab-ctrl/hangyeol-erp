@@ -139,7 +139,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='199e41c3cd';(function(){var last=Date.now();
+<script>window.HG_VER='d1897831ad';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -236,7 +236,7 @@ setInterval(chk,5*60000);document.addEventListener('visibilitychange',function()
   <div class="row" style="margin-bottom:8px"><h2 id="wl-t" style="flex:1;margin:0"></h2><button class="btn" onclick="$('wlov').style.display='none'">✕ 닫기</button></div>
   <div id="wl-b"></div></div></div>
 <!-- 발행한 거래명세서 보기 (12/7) -->
-<div class="ov" id="stov"><div class="card" style="max-width:780px;max-height:92%;overflow:auto">
+<div class="ov" id="stov" onclick="if(event.target===this)this.style.display='none'"><div class="card" style="max-width:780px;max-height:92%;overflow:auto">
   <div id="st-doc"></div>
   <div class="row" style="flex-wrap:wrap;margin-top:16px" id="st-btns"></div></div></div>
 <div class="ov" id="askov"><div class="card"><div id="ask-m" style="font-size:18px;line-height:1.6;white-space:pre-wrap;margin-bottom:18px"></div>
