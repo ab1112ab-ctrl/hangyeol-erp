@@ -139,7 +139,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='25e261f058';(function(){var last=Date.now();
+<script>window.HG_VER='199e41c3cd';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -587,7 +587,7 @@ function stOpen(id){const t=TX.find(x=>x.id===id);if(!t)return;const sum=stSum(t
   $('st-btns').innerHTML=`<button class="big pri" onclick="stPrint(${id})">🖨 인쇄</button><button class="big ok" onclick="$('stov').style.display='none';signOpen(${id})">✍ 사인</button>`+
     (ed?`<button class="big" onclick="stEdit(${id})">✏ 고치기</button><button class="big" style="color:var(--red)" onclick="stDel(${id})">🗑 지우기</button>`:'')+
     `<button class="big" onclick="$('stov').style.display='none'">닫기</button>`+
-    (ed?'':`<div style="width:100%;font-size:14px;color:var(--muted);margin-top:6px">${/^TB/.test(t.no||'')?'계산서·입금 처리된 명세서라':'사무실에서 발행한 명세서라'} 고치기·지우기는 사무실 PC에서 해요</div>`);
+    (ed?'':`<div style="width:100%;font-size:14px;color:var(--muted);margin-top:6px">${/^TB/.test(t.no||'')?'계산서·입금 처리된 명세서라':(/^MB/.test(t.no||'')?'사장님 휴대폰에서 발행한 명세서라':'사무실에서 발행한 명세서라')} 고치기·지우기는 사무실 PC에서 해요</div>`);
   $('stov').style.display='flex';
   if(sp)run('photoGet',sp.id).then(d=>{const im=$('st-sign');if(im&&d)im.src=d;}).catch(()=>{});}
 function stPrint(id){const t=TX.find(x=>x.id===id);if(!t)return;
