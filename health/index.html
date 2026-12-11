@@ -643,7 +643,7 @@ function renderFood(){
    <div class="mut" style="margin-top:6px">하루 ${T.kcal}kcal = 키·나이·체중 기초대사량 × 1.6(하루 12시간 서서 하는 일). 단백질은 체중 1kg당 ${F.pkg}g(근력운동하는 사람 권장 1.4~2.0g 안). 체중은 기록 탭 최근 값을 써요. 음식 숫자는 대략값이에요.</div></div>${keyCard()}`;
 }
 /* ───── 사진 자동 계산 (제미나이, 열쇠는 이 폰에만) ───── */
-const GM_ORDER=['gemini-flash-latest','gemini-3.5-flash','gemini-2.5-flash','gemini-flash-lite-latest'];
+const GM_ORDER=['gemini-3.5-flash','gemini-flash-latest','gemini-2.5-flash','gemini-flash-lite-latest'];
 const gkey=()=>{try{return localStorage.getItem('hk_gkey')||'';}catch(e){return '';}};
 let fPh={mode:'eat',imgs:[],busy:false,res:null,err:'',memo:''};
 const r1=v=>Math.round((+v||0)*10)/10;
@@ -665,7 +665,7 @@ async function gemini(prompt,imgs){
   }
   throw last||new Error('제미나이가 바빠요. 잠시 뒤 다시');
 }
-function promptEat(memo){return `너는 한국 음식 영양 계산 도우미야. 사진은 사용자가 먹은 음식, 포장지(영양성분표), 또는 배달 주문 내역 캡쳐야.
+function promptEat(memo){return `너는 한국 음식 영양 계산 도우미야. 사진이 없으면 사용자 메모(먹은 음식·양)만 보고 계산해. 사진은 사용자가 먹은 음식, 포장지(영양성분표), 또는 배달 주문 내역 캡쳐야.
 보이는 음식마다 사용자가 먹은 양 기준으로 칼로리(kcal), 단백질·탄수화물·지방(g)을 추정해.
 - 영양성분표가 보이면 그 숫자를 그대로 쓰고(총 내용량 기준) 이름에 제품명을 적어.
 - 주문 내역이면 메뉴·수량·옵션(공기밥 추가 등)을 반영하고, 1인이 먹었다고 봐(2인분이면 메모 참고).
@@ -681,7 +681,7 @@ JSON만 답해: {"good":[{"n":"메뉴","k":숫자,"p":숫자,"c":숫자,"f":숫�
 async function runPhoto(){
   fPh.memo=($('#phMemo')||{}).value||'';
   if(!gkey()){fPh.err='먼저 맨 아래 🔑 제미나이 열쇠를 넣어 주세요';renderFood();return;}
-  if(!fPh.imgs.length){fPh.err='사진을 먼저 골라 주세요';renderFood();return;}
+  if(!fPh.imgs.length&&!(fPh.mode==='eat'&&fPh.memo.trim())){fPh.err='사진을 고르거나, 메모에 먹은 걸 적어 주세요';renderFood();return;}
   fPh.busy=true;fPh.err='';fPh.res=null;renderFood();
   try{
     const r=await gemini(fPh.mode==='eat'?promptEat(fPh.memo):promptMenu(fPh.memo,foodSummaryText(today())),fPh.imgs);
