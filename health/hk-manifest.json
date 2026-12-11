@@ -1,0 +1,17 @@
+{
+ "id": "./",
+ "name": "건강관리",
+ "short_name": "건강관리",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#1f8a5b",
+ "theme_color": "#1f8a5b",
+ "lang": "ko",
+ "icons": [
+  {"src": "hk-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+  {"src": "hk-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+  {"src": "hk-icon-mask-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+  {"src": "hk-icon-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}
