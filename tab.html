@@ -139,7 +139,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='15dee0425e';(function(){var last=Date.now();
+<script>window.HG_VER='9f451157e5';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -614,7 +614,21 @@ addEventListener('pointerdown',fsOn,true);
 function wallOpen(){if($('wallf'))return;const f=document.createElement('iframe');f.id='wallf';f.src='wall.html?idle=1&embed=1';
   f.allow='screen-wake-lock; fullscreen';f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:300;background:#000';
   const ae=document.activeElement;if(ae&&ae.blur)ae.blur();document.body.appendChild(f);}
-addEventListener('message',e=>{if(e.data==='wall-close'&&$('wallf')){$('wallf').remove();LAST=Date.now();go('stmt');}});
+addEventListener('message',e=>{if(e.data==='wall-close'&&$('wallf')){$('wallf').remove();LAST=Date.now();go('stmt');}
+  if(e.data&&e.data.wall==='open'&&$('wallf')){$('wallf').remove();LAST=Date.now();go('stmt');wallGo(e.data);}});
+// 12/11 사장님: 벽 화면에서 누른 명세서·입고 사진을 바로 열기 (오늘 것이라 아직 안 받았으면 한 번 새로 받고 다시)
+function wallGo(t,again){
+  if(t.go==='tx'){if(TX.some(x=>x.id===t.id))return stOpen(t.id);}
+  else if(t.go==='ph'){const x=PHOTOS.find(p=>p.k==='in'&&p.p===t.p&&String(p.at)===String(t.at));if(x)return phOpen(x.id);}
+  else return;
+  if(again)return toast('못 찾았어요 — 잠시 뒤 다시 해 주세요');
+  toast('불러오는 중…');
+  Promise.all([run('tabData').then(r=>{try{localStorage.setItem('hg_tab',JSON.stringify(r))}catch(e){}setData(r);}),
+    run('photoList',150).then(l=>{PHOTOS=l||[];SIGNED=new Set(PHOTOS.filter(x=>x.k==='sign').map(x=>String(x.tx)));})])
+    .then(()=>wallGo(t,true)).catch(e=>toast('불러오기 실패: '+e.message));}
+// 따로 연 벽 화면(wall.html?idle=1)에서 넘어온 경우: tab.html#open={…}
+try{const m=location.hash.match(/#open=(.+)$/);if(m){history.replaceState(null,'',location.pathname+location.search);
+  const t=JSON.parse(decodeURIComponent(m[1]));setTimeout(()=>wallGo(t),300);}}catch(e){}
 // 새 데이터는 손 놓고 1분 지났을 때만 받음 (입력 중에 목록이 다시 그려져 버벅이지 않게)
 reloadAll();setInterval(()=>{if(!document.hidden&&!BUSY&&Date.now()-LAST>60000)reloadAll();},10*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadPhotos();});
