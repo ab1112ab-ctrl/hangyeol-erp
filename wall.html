@@ -18,7 +18,7 @@ body.night{opacity:.3}
 .top .r div{display:flex;gap:8px}
 .top a,.top button{color:var(--sub);border:1px solid var(--line);background:none;border-radius:12px;padding:9px 14px;font:inherit;font-size:15px;text-decoration:none}
 .dot{display:inline-block;width:13px;height:13px;border-radius:7px;background:var(--muted);margin-right:7px;vertical-align:middle}
-.cols{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:16px;min-height:0}
+.cols{display:grid;grid-template-columns:.85fr 1fr 1.5fr;gap:16px;min-height:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 22px;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .card h3{font-size:22px;color:var(--sub);margin-bottom:12px;display:flex;justify-content:space-between;align-items:baseline}
 .card h3 b{font-size:40px;color:var(--text);font-variant-numeric:tabular-nums}
@@ -32,10 +32,10 @@ body.night{opacity:.3}
 .tx .p{font-size:23px;font-weight:800;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .tx .i{font-size:17px;color:var(--sub);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sg{font-size:14px;font-weight:800;border-radius:10px;padding:3px 10px;background:#12302b;color:#5eead4;white-space:nowrap}
-.phg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.phg{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .ph{border-radius:14px;overflow:hidden;background:#000;position:relative}
 .ph img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
-.ph div{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.8));padding:18px 10px 7px;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph div{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.8));padding:22px 12px 8px;font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty{color:var(--muted);font-size:21px;padding:14px 0}
 [data-go]{cursor:pointer}
 #sov{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:50;padding:30px}
@@ -43,7 +43,7 @@ body.night{opacity:.3}
 #sov h2{font-size:30px;margin-bottom:10px}
 #sov .ev{font-size:30px;white-space:normal}
 #sov .hint{color:var(--muted);font-size:17px;margin-top:18px;text-align:center}
-@media (orientation:portrait){body{overflow:auto}.wrap{height:auto}.cols{grid-template-columns:1fr 1fr}.cols .card:nth-child(2){grid-column:1/-1;order:-1}#clock{font-size:80px}}
+@media (orientation:portrait){body{overflow:auto}.wrap{height:auto}.cols{grid-template-columns:1fr 1fr}.cols .card:nth-child(2),.cols .card:nth-child(3){grid-column:1/-1}.cols .card:nth-child(2){order:-1}#clock{font-size:80px}}
 </style><meta name="theme-color" content="#1d1f24"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><title>한결연마 벽 화면</title><script>
 (function(){
 function ls(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
@@ -94,7 +94,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='9f451157e5';(function(){var last=Date.now();
+<script>window.HG_VER='25e261f058';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -110,8 +110,8 @@ setInterval(chk,5*60000);document.addEventListener('visibilitychange',function()
     <div class="r"><span id="pc"><span class="dot"></span>PC</span><div><button onclick="fs()">⛶ 전체 화면</button><a href="./">← 작업 화면</a></div></div></div>
   <div class="cols">
     <div class="card" data-go="sched"><h3>📅 일정</h3><div class="body" id="sched"><div class="empty">불러오는 중…</div></div></div>
-    <div class="card"><h3><span>🧾 오늘 나간 명세서</span><b id="n-tx"></b></h3><div class="body" id="todaytx"><div class="empty">불러오는 중…</div></div></div>
-    <div class="card"><h3><span>📷 오늘 입고</span><b id="n-in"></b></h3><div class="body" id="inbound"><div class="empty">불러오는 중…</div></div></div>
+    <div class="card" data-go="txday"><h3><span>🧾 오늘 나간 명세서</span><b id="n-tx"></b></h3><div class="body" id="todaytx"><div class="empty">불러오는 중…</div></div></div>
+    <div class="card" data-go="phday"><h3><span>📷 오늘 입고</span><b id="n-in"></b></h3><div class="body" id="inbound"><div class="empty">불러오는 중…</div></div></div>
   </div>
 </div>
 <div id="sov"><div class="box" id="sov-b"></div></div>
