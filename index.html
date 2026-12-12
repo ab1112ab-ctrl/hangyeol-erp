@@ -163,7 +163,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='d1897831ad';(function(){var last=Date.now();
+<script>window.HG_VER='1ea4bd10e4';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -838,9 +838,18 @@ function noteAct(t){const sale=t.t==='매출'&&!t.card,id=t.id;
     t.inv==='카드'?b('💳','카드 취소',`noteGo('cardTx',${id})`):b(t.paid?'↩':'💰',t.paid?'미수로':'입금 처리',`paidTx(${id})`),
     t.inv==='카드'||t.paid?'':b('💳','카드결제',`noteGo('cardTx',${id})`),
     b('✍',sg?'서명 다시':'서명 받기',`signOpen(${id})`),
+    sg?'':b('🚚','서명 링크',`noteGo('signLinkTx',${id})`),
     b('🗑','삭제',`delTx(${id},this)`,1)].join(''):'';
   $('n-act').style.display=sale?'grid':'none';}
 function noteGo(fn,id){$('notebox').style.display='none';window[fn](id);}
+// 🚚 12/12 용달 원격 서명 링크 (Code.gs v33 signLink): 받는 분께 카톡·문자로 → 서명하면 명세서 서명칸에 저절로 (명세서 QR과 같은 링크)
+function signLinkTx(id){const t=TX.find(x=>x.id===id);if(!t)return;busy(true,'링크 만드는 중…');
+  google.script.run.withSuccessHandler(async r=>{busy(false);
+    const text=`[한결연마] ${short(t.p)} ${t.d.slice(5).replace('-','/')} 거래명세서\n물건 받으시면 아래 링크를 눌러 서명해 주세요.`;
+    if(!await ask(`🚚 ${short(t.p)} 서명 링크를 만들었어요.\n받는 분(또는 용달 기사님)께 카톡·문자로 보내 주세요.\n서명하면 명세서 서명칸에 저절로 들어가요.`,navigator.share?'📤 보내기':'📋 복사'))return;
+    if(navigator.share)navigator.share({title:'한결연마 물품 수령 서명',text:text,url:r.url}).catch(()=>{});
+    else if(navigator.clipboard)navigator.clipboard.writeText(text+'\n'+r.url).then(()=>toast('📋 복사했어요')).catch(()=>toast('복사가 안 돼요'));})
+    .withFailureHandler(e=>{busy(false);toast('링크 실패: '+e.message);}).signLink(id);}
 async function paidTx(id){const t=TX.find(x=>x.id===id);if(!t)return;const on=!t.paid;
   if(!await ask(`${short(t.p)} ${t.d.slice(5).replace('-','/')} ${won(t.g)}원 (VAT 포함)\n${on?'입금 완료로':'미수로 되돌려'} 바꿀까요?`))return;
   busy(true,'저장 중…');
