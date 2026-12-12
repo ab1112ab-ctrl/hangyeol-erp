@@ -139,7 +139,95 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='d1897831ad';(function(){var last=Date.now();
+<script>/* 한결연마 QR 만들기 (2026-12-12, 용달 서명 QR) — 바깥 라이브러리 없이 직접 (바이트 모드 · 오류정정 M · 버전 1~9, 영문 URL 180자까지)
+   qrSvg('https://…', 크기px) → '<svg …>' 글자.  stmt_make.py(명세서 PDF)·한결연마ERP.html·갤탭 화면이 같이 씀 */
+var qrSvg = (function () {
+  var RAW = [26, 44, 70, 100, 134, 172, 196, 242, 292], EC = [10, 16, 26, 18, 24, 16, 18, 22, 22], NB = [1, 1, 1, 2, 2, 4, 4, 4, 5];
+  var ALIGN = [[], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46]];
+  function mul(x, y) { var z = 0; for (var i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 255; }
+  function divisor(d) { var r = []; for (var i = 0; i < d; i++) r.push(0); r[d - 1] = 1; var root = 1;
+    for (i = 0; i < d; i++) { for (var j = 0; j < d; j++) { r[j] = mul(r[j], root); if (j + 1 < d) r[j] ^= r[j + 1]; } root = mul(root, 2); } return r; }
+  function rem(data, dv) { var r = dv.map(function () { return 0; });
+    data.forEach(function (b) { var f = b ^ r.shift(); r.push(0); for (var i = 0; i < dv.length; i++) r[i] ^= mul(dv[i], f); }); return r; }
+  function utf8(s) { var o = [], e = unescape(encodeURIComponent(s)); for (var i = 0; i < e.length; i++) o.push(e.charCodeAt(i)); return o; }
+  function make(text) {
+    var bytes = utf8(text), v = 0;
+    for (; v < 9; v++) { var dcw = RAW[v] - EC[v] * NB[v]; if (4 + 8 + bytes.length * 8 <= dcw * 8) break; }
+    if (v === 9) throw new Error('QR 글자가 너무 길어요');
+    var ver = v + 1, size = ver * 4 + 17, dc = RAW[v] - EC[v] * NB[v];
+    // 데이터 비트
+    var bits = [];
+    function put(val, n) { for (var i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); }
+    put(4, 4); put(bytes.length, 8); bytes.forEach(function (b) { put(b, 8); });
+    put(0, Math.min(4, dc * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+    var cw = []; for (var i = 0; i < bits.length; i += 8) { var b = 0; for (var j = 0; j < 8; j++) b = (b << 1) | bits[i + j]; cw.push(b); }
+    for (var pad = 0xEC; cw.length < dc; pad ^= 0xEC ^ 0x11) cw.push(pad);
+    // 블록 나누기 + 오류정정 + 섞기
+    var nb = NB[v], ecl = EC[v], shortLen = Math.floor(RAW[v] / nb), nShort = nb - RAW[v] % nb, dv = divisor(ecl), blocks = [], k = 0;
+    for (i = 0; i < nb; i++) { var dl = shortLen - ecl + (i < nShort ? 0 : 1), d = cw.slice(k, k + dl); k += dl; blocks.push({ d: d, e: rem(d, dv) }); }
+    var all = [], maxD = shortLen - ecl + 1;
+    for (i = 0; i < maxD; i++) blocks.forEach(function (bl) { if (i < bl.d.length) all.push(bl.d[i]); });
+    for (i = 0; i < ecl; i++) blocks.forEach(function (bl) { all.push(bl.e[i]); });
+    // 판
+    var M = [], F = [];
+    for (i = 0; i < size; i++) { M.push([]); F.push([]); for (j = 0; j < size; j++) { M[i].push(false); F[i].push(false); } }
+    function fn(x, y, on) { M[y][x] = !!on; F[y][x] = true; }
+    for (i = 0; i < size; i++) { fn(6, i, i % 2 === 0); fn(i, 6, i % 2 === 0); }
+    [[3, 3], [size - 4, 3], [3, size - 4]].forEach(function (c) {
+      for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) { var x = c[0] + dx, y = c[1] + dy, dd = Math.max(Math.abs(dx), Math.abs(dy));
+        if (x >= 0 && x < size && y >= 0 && y < size) fn(x, y, dd !== 2 && dd !== 4); } });
+    var al = ALIGN[v], L = al.length;
+    for (i = 0; i < L; i++) for (j = 0; j < L; j++) {
+      if ((i === 0 && j === 0) || (i === 0 && j === L - 1) || (i === L - 1 && j === 0)) continue;
+      for (var dy2 = -2; dy2 <= 2; dy2++) for (var dx2 = -2; dx2 <= 2; dx2++) fn(al[i] + dx2, al[j] + dy2, Math.max(Math.abs(dx2), Math.abs(dy2)) !== 1); }
+    function format(mask) {
+      var data = (0 << 3) | mask, r = data;   // 오류정정 M = 00
+      for (var i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      var b = ((data << 10) | r) ^ 0x5412, g = function (i) { return (b >>> i) & 1; };
+      for (i = 0; i <= 5; i++) fn(8, i, g(i));
+      fn(8, 7, g(6)); fn(8, 8, g(7)); fn(7, 8, g(8));
+      for (i = 9; i < 15; i++) fn(14 - i, 8, g(i));
+      for (i = 0; i < 8; i++) fn(size - 1 - i, 8, g(i));
+      for (i = 8; i < 15; i++) fn(8, size - 15 + i, g(i));
+      fn(8, size - 8, 1);
+    }
+    format(0);
+    if (ver >= 7) { var r2 = ver; for (i = 0; i < 12; i++) r2 = (r2 << 1) ^ ((r2 >>> 11) * 0x1F25);
+      var vb = (ver << 12) | r2; for (i = 0; i < 18; i++) { var bt = (vb >>> i) & 1, a = size - 11 + i % 3, c2 = Math.floor(i / 3); fn(a, c2, bt); fn(c2, a, bt); } }
+    // 데이터 채우기 (지그재그)
+    var n = 0;
+    for (var right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var vert = 0; vert < size; vert++) for (j = 0; j < 2; j++) {
+        var x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!F[y][x] && n < all.length * 8) { M[y][x] = ((all[n >>> 3] >>> (7 - (n & 7))) & 1) === 1; n++; } } }
+    // 가리개 8개 중 점수 제일 좋은 것
+    var MASKS = [function (x, y) { return (x + y) % 2 === 0; }, function (x, y) { return y % 2 === 0; }, function (x) { return x % 3 === 0; },
+      function (x, y) { return (x + y) % 3 === 0; }, function (x, y) { return (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; },
+      function (x, y) { return x * y % 2 + x * y % 3 === 0; }, function (x, y) { return (x * y % 2 + x * y % 3) % 2 === 0; },
+      function (x, y) { return ((x + y) % 2 + x * y % 3) % 2 === 0; }];
+    function apply(m) { for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) if (!F[y][x] && MASKS[m](x, y)) M[y][x] = !M[y][x]; }
+    function score() { var s = 0, dark = 0, y, x, run, c;
+      for (y = 0; y < size; y++) { run = 1; for (x = 1; x <= size; x++) { if (x < size && M[y][x] === M[y][x - 1]) run++; else { if (run >= 5) s += run - 2; run = 1; } } }
+      for (x = 0; x < size; x++) { run = 1; for (y = 1; y <= size; y++) { if (y < size && M[y][x] === M[y - 1][x]) run++; else { if (run >= 5) s += run - 2; run = 1; } } }
+      for (y = 0; y < size - 1; y++) for (x = 0; x < size - 1; x++) { c = M[y][x]; if (c === M[y][x + 1] && c === M[y + 1][x] && c === M[y + 1][x + 1]) s += 3; }
+      for (y = 0; y < size; y++) for (x = 0; x < size; x++) if (M[y][x]) dark++;
+      return s + Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10; }
+    var best = 0, bs = 1e9;
+    for (var m = 0; m < 8; m++) { apply(m); format(m); var sc = score(); if (sc < bs) { bs = sc; best = m; } apply(m); }
+    apply(best); format(best);
+    return M;
+  }
+  return function (text, px) {
+    var M = make(text), size = M.length, q = 4, d = '';
+    for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) if (M[y][x]) d += 'M' + (x + q) + ' ' + (y + q) + 'h1v1h-1z';
+    var w = size + q * 2;
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + w + '" width="' + (px || 120) + '" height="' + (px || 120) +
+      '" shape-rendering="crispEdges"><rect width="' + w + '" height="' + w + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+  };
+})();
+if (typeof module !== 'undefined') module.exports = qrSvg;
+</script><script>window.HG_VER='1ea4bd10e4';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -182,8 +270,9 @@ setInterval(chk,5*60000);document.addEventListener('visibilitychange',function()
 
   <!-- ✍ 사인 받기 -->
   <section class="page" id="p-sign">
-    <div class="card"><h2>✍ 사인 받기 <small>최근 2주 거래명세서 · 누르면 사인 화면</small></h2>
-      <input type="search" id="g-q" placeholder="업체 검색 (자음만 가능)" oninput="debG()" style="margin-bottom:10px">
+    <div class="card"><h2>✍ 사인 받기 <small>최근 2주 거래명세서 · 누르면 사인 화면 · 🚚 용달이면 받는 분께 서명 링크</small></h2>
+      <input type="search" id="g-q" placeholder="업체 검색 (자음만 가능)" oninput="debG()" style="margin-bottom:4px">
+      <div class="iqc" id="g-f"></div>
       <div id="g-list"><div class="empty">불러오는 중…</div></div></div>
   </section>
 
@@ -242,8 +331,10 @@ setInterval(chk,5*60000);document.addEventListener('visibilitychange',function()
 <div class="ov" id="askov"><div class="card"><div id="ask-m" style="font-size:18px;line-height:1.6;white-space:pre-wrap;margin-bottom:18px"></div>
   <div class="row"><button class="big" id="ask-n">취소</button><button class="big pri" id="ask-y">확인</button></div></div></div>
 <div class="ov" id="phov" style="background:rgba(0,0,0,.92);flex-direction:column" onclick="this.style.display='none'">
-  <div id="phv-t" style="color:#fff;font-size:16px;padding:12px"></div><img id="phv-img" style="max-width:96%;max-height:84%"><div id="phv-s" style="color:#bbb;font-size:14px;padding:8px"></div>
-  <button class="big pri" style="flex:0 0 auto;padding:14px 30px;margin-top:6px" onclick="event.stopPropagation();phMore()">📷 이 입고에 사진 추가</button></div>
+  <div id="phv-t" style="color:#fff;font-size:16px;padding:12px"></div><img id="phv-img" style="max-width:96%;max-height:58%;min-height:0"><div id="phv-s" style="color:#bbb;font-size:14px;padding:8px"></div>
+  <button class="big pri" style="flex:0 0 auto;padding:14px 30px;margin-top:6px" onclick="event.stopPropagation();phMore()">📷 이 입고에 사진 추가</button>
+  <!-- 12/12 #7 같은 업체 예전 거래명세서·예전 입고 사진 -->
+  <div id="phv-h" onclick="event.stopPropagation()" style="width:96%;max-height:30%;overflow:auto;margin-top:10px;color:#e5e7eb"></div></div>
 <div id="busy"><div id="busy-t">저장 중…</div></div>
 <div id="msg"></div>
 <script>
@@ -272,8 +363,9 @@ function ask(msg,yes){const ae=document.activeElement;if(ae&&ae.blur)ae.blur();
 const run=(fn,...a)=>new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a));
 
 // ─── 데이터 (서버가 품목·단가만 줌) ───
-let TX=[],PARTNERS=[],PHOTOS=[],SIGNED=new Set();
-function setData(r){TX=(r.tx||[]).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);PARTNERS=r.partners||[];_names=null;_items=null;
+let TX=[],PARTNERS=[],PHOTOS=[],SIGNED=new Set(),SR={};  // SR: 🚚 서명 링크 보낸 명세서 {거래id: 시각} (12/12)
+function setData(r){const loc=TX.filter(t=>t.id<0);  // 아직 못 보낸(기기에만 있는) 명세서는 남김
+  TX=loc.concat((r.tx||[]).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id));PARTNERS=r.partners||[];SR=r.sr||{};_names=null;_items=null;_last=null;
   const cur=document.querySelector('.page.on');if(cur)paint(cur.id.slice(2));}
 function reloadAll(say){
   run('tabData').then(r=>{try{localStorage.setItem('hg_tab',JSON.stringify(r))}catch(e){}setData(r);if(say)toast('새로 받았어요');}).catch(e=>toast('불러오기 실패: '+e.message));
@@ -343,25 +435,57 @@ async function saveStmt(sign){if(BUSY)return;
   if(!await ask((ed?'✏ 명세서를 이렇게 고칠까요?\n\n':'')+`${p} · ${md(d)}\n${rows.map(r=>`${r.name}${r.spec?' '+r.spec:''}  ${r.qty}개 × ${won(r.price)}`).join('\n')}\n\n공급가 ${won(tot)}원 (VAT 별도)\n`+(sign?'저장하고 바로 사인 받을까요?\n(인쇄는 안 해요 · 필요하면 사인 탭 🖨)':'저장하고 공장 프린터로 인쇄할까요?'),(ed?'고쳐서 ':'')+(sign?'저장 + 사인':'저장 + 인쇄')))return;
   // 12/7: '저장 + 사인'은 인쇄 안 함 (사장님: 명세서는 미리 뽑아 두고 갤탭은 사인만, 인쇄 필요하면 사인 탭 🖨)
   const f={partner:p,date:d,items:rows.map(r=>({name:r.name,spec:r.spec,qty:r.qty,price:r.price})),print:!sign,label:short(p)+' 거래명세서 (갤탭'+(ed?' 수정)':')')};
+  const it0=rows.map(x=>[x.name,x.spec,x.qty,x.price]);
+  // 12/12 인터넷이 끊겼으면 기기에 넣어 두고 연결되면 저절로 보냄 (고치기는 연결됐을 때만)
+  const offline=async()=>{const cid=Date.now();await obPut({cid,k:'tx',f,t:{id:-cid,no:'TB',d,p,it:it0}});
+    const t={id:-cid,no:'TB',d:d,p:p,it:it0};TX.unshift(t);_names=null;_items=null;_last=null;resetStmt(false);obBar();
+    toast('📶 인터넷이 안 돼서 갤탭에 저장했어요 · 연결되면 저절로 보내요');if(sign){SIGN_AUTO=t.id;signOpen(t.id);}};
+  if(!ed&&!navigator.onLine)return offline().catch(e=>toast('저장 실패: '+e.message));
   busy(true);
-  try{let r,t;const it=rows.map(x=>[x.name,x.spec,x.qty,x.price]);
+  try{let r,t;const it=it0;
     if(ed){f.id=ed.id;f.cash=ed.c;r=await run('tabUpdateTx',f);busy(false);
       t=TX.find(x=>x.id===ed.id);if(t){t.p=p;t.d=d;t.it=it;}else{t={id:ed.id,no:'TB',d:d,p:p,it:it,c:ed.c};TX.unshift(t);}}
     else{r=await run('mobileSaveTx',f);
       if(r&&r.dup){busy(false);if(!await ask('같은 날 같은 업체·같은 금액 명세서가 이미 있어요.\n그래도 하나 더 저장할까요?','하나 더 저장'))return;busy(true);f.force=true;r=await run('mobileSaveTx',f);}
       busy(false);t={id:r.id,no:'TB',d:d,p:p,it:it};TX.unshift(t);}
-    _names=null;_items=null;
+    _names=null;_items=null;_last=null;
     resetStmt(false);toast((ed?'고쳤어요':'저장했어요')+(sign?' · 이제 사인해 주세요':' · 1분 안에 인쇄돼요'));
     if(sign){SIGN_AUTO=t.id;signOpen(t.id);}}
-  catch(e){busy(false);toast('저장 실패: '+e.message);}}
+  catch(e){busy(false);if(!ed&&netErr(e))return offline().catch(x=>toast('저장 실패: '+x.message));toast('저장 실패: '+e.message);}}
 
 // ─── ✍ 사인 받기 ───
 const debG=deb(()=>gRender());
+// 12/12 #10 서명 안 받은 명세서 모아 보기: 전체 / ✍ 서명 아직 / 🚚 용달 서명 기다림(링크 보냄)
+let GF='all';
 function gRender(){const q=$('g-q').value.trim(),from=new Date(Date.now()-14*864e5).toISOString().slice(0,10);
-  const l=TX.filter(t=>t.d>=from&&(!q||hasText(short(t.p),q)||hasText(pk(t.p),pk(q))));
-  $('g-list').innerHTML=l.length?l.map(t=>{const s=SIGNED.has(String(t.id));
-    return `<div class="li tap" onclick="signOpen(${t.id})"><div class="m"><div class="n" style="font-size:19px">${esc(t.p)}</div><div class="d">${md(t.d)}${t.d===today()?' (오늘)':''} · ${esc(t.it.map(i=>i[0]+(i[1]?' '+i[1]:'')+(i[2]?' '+i[2]+'개':'')).join(', '))}</div></div>
-      <span class="tag ${s?'ok':'no'}">${s?'✅ 사인 받음':'✍ 사인 받기'}</span>${s?`<button class="btn" style="margin-left:8px" onclick="event.stopPropagation();signPrint(${t.id})">🖨</button>`:''}</div>`;}).join(''):'<div class="empty">최근 2주 명세서가 없어요</div>';}
+  const l0=TX.filter(t=>t.d>=from&&(!q||hasText(short(t.p),q)||hasText(pk(t.p),pk(q))));
+  const sg=t=>SIGNED.has(String(t.id)),wt=t=>!sg(t)&&SR[String(t.id)];
+  const l=l0.filter(t=>GF==='all'||(GF==='no'?!sg(t):wt(t)));
+  $('g-f').innerHTML=[['all','전체',l0.length],['no','✍ 서명 아직',l0.filter(t=>!sg(t)).length],['wait','🚚 용달 서명 기다림',l0.filter(wt).length]]
+    .map(([k,n,c])=>`<button class="iqb${GF===k?' on':''}" onclick="GF='${k}';gRender()">${n} <small>${c}</small></button>`).join('');
+  $('g-list').innerHTML=l.length?l.map(t=>{const s=sg(t),w=SR[String(t.id)];
+    return `<div class="li tap" onclick="signOpen(${t.id})"><div class="m"><div class="n" style="font-size:19px">${esc(t.p)}${t.id<0?' <span class="tag no">📶 못 보냄</span>':''}</div><div class="d">${md(t.d)}${t.d===today()?' (오늘)':''} · ${esc(t.it.map(i=>i[0]+(i[1]?' '+i[1]:'')+(i[2]?' '+i[2]+'개':'')).join(', '))}</div></div>
+      ${!s&&w?`<span class="tag" style="background:#fef3c7;color:#92400e;margin-right:6px">🚚 링크 ${esc(String(w).slice(5,16).replace('-','/'))}</span>`:''}
+      <span class="tag ${s?'ok':'no'}">${s?'✅ 사인 받음':'✍ 사인 받기'}</span>${s?`<button class="btn" style="margin-left:8px" onclick="event.stopPropagation();signPrint(${t.id})">🖨</button>`
+        :(t.id>0?`<button class="btn" style="margin-left:8px" onclick="event.stopPropagation();signShare(${t.id})">🚚</button>`:'')}</div>`;}).join('')
+    :`<div class="empty">${GF==='all'?'최근 2주 명세서가 없어요':GF==='no'?'서명 안 받은 명세서가 없어요 👍':'서명 기다리는 용달 명세서가 없어요'}</div>`;}
+// 🚚 12/12 용달 원격 서명 링크: 받는 분이 휴대폰으로 열어 서명 → 명세서 서명칸에 저절로 (명세서 QR과 같은 링크)
+async function signShare(id){const t=TX.find(x=>x.id===id);if(!t||BUSY)return;
+  if(id<0)return toast('아직 못 보낸 명세서예요 — 인터넷 연결되면 다시 눌러 주세요');
+  busy(true,'링크 만드는 중…');
+  try{const r=await run('signLink',id);busy(false);const n=new Date();SR[String(id)]=`${today()} ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
+    const text=`[한결연마] ${short(t.p)} ${md(t.d)} 거래명세서\n물건 받으시면 아래 링크를 눌러 서명해 주세요.`;
+    linkShow(t,r.url,text);const c=document.querySelector('.page.on');if(c&&c.id==='p-sign')gRender();}
+  catch(e){busy(false);toast('링크 실패: '+e.message);}}
+// 링크 창: 카톡·문자로 보내기(공유) / 복사 / QR (받는 분·기사님이 이 화면을 찍어도 됨)
+function linkShow(t,url,text){
+  wlShow(`🚚 ${short(t.p)} ${md(t.d)} 서명 링크`,`<div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+    <div style="background:#fff;padding:8px;border-radius:12px">${typeof qrSvg==='function'?qrSvg(url,220):''}</div>
+    <div style="flex:1;min-width:240px;font-size:16px;line-height:1.6">받는 분 휴대폰 카메라로 이 QR을 찍거나,<br>아래 버튼으로 카톡·문자로 보내 주세요.<br>서명하면 명세서 서명칸에 저절로 들어가요.
+      <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="big pri" id="lk-sh">📤 카톡·문자로 보내기</button><button class="big" id="lk-cp">📋 링크 복사</button></div>
+      <div style="font-size:12px;color:var(--muted);word-break:break-all;margin-top:10px">${esc(url)}</div></div></div>`);
+  $('lk-sh').onclick=()=>{if(navigator.share)navigator.share({title:'한결연마 물품 수령 서명',text:text,url:url}).catch(()=>{});else toast('이 기기는 공유가 안 돼요 — 링크 복사를 눌러 주세요');};
+  $('lk-cp').onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(text+'\n'+url):Promise.reject()).then(()=>toast('📋 복사했어요 — 카톡에 붙여 넣으세요')).catch(()=>toast('복사가 안 돼요'));};}
 let SIGN_ID=0,SIGN_N=0,SIGN_AUTO=0;
 function signOpen(id){const t=TX.find(x=>x.id===id);if(!t)return;SIGN_ID=id;
   $('sg-t').textContent=`${t.p} · ${md(t.d)}`+(SIGNED.has(String(id))?'  (이미 사인 있음 → 새로 받으면 바뀜)':'');
@@ -380,11 +504,16 @@ async function signSave(){if(BUSY)return;if(SIGN_N<8)return toast('서명을 해
   const m=14;x0=Math.max(0,x0-m);y0=Math.max(0,y0-m);x1=Math.min(c.width,x1+m);y1=Math.min(c.height,y1+m);
   const s=Math.min(1,160/(y1-y0)),o=document.createElement('canvas');o.width=Math.round((x1-x0)*s);o.height=Math.round((y1-y0)*s);
   const og=o.getContext('2d');og.fillStyle='#fff';og.fillRect(0,0,o.width,o.height);og.drawImage(c,x0,y0,x1-x0,y1-y0,0,0,o.width,o.height);
+  const f={kind:'sign',txId:String(t.id),partner:t.p,date:t.d,data:o.toDataURL('image/png')};
+  // 12/12 인터넷 끊김·아직 못 보낸 명세서 → 갤탭에 넣어 두고 연결되면 보냄
+  const offline=async()=>{await obPut({cid:Date.now(),k:'sign',f});SIGNED.add(String(t.id));$('signov').style.display='none';SIGN_AUTO=0;gRender();obBar();
+    toast('📶 사인을 갤탭에 저장했어요 · 연결되면 저절로 보내요');};
+  if(t.id<0||!navigator.onLine)return offline().catch(e=>toast('저장 실패: '+e.message));
   busy(true,'사인 저장 중…');
-  try{const r=await run('photoAdd',{kind:'sign',txId:String(t.id),partner:t.p,date:t.d,data:o.toDataURL('image/png')});
+  try{const r=await run('photoAdd',f);
     busy(false);PHOTOS.unshift(r);SIGNED.add(String(t.id));$('signov').style.display='none';gRender();
     SIGN_AUTO=0;toast('✍ 사인 저장했어요');}   // 12/7 사장님: 사인 뒤 인쇄는 묻지 않음 (필요하면 사인 탭 🖨)
-  catch(e){busy(false);toast('저장 실패: '+e.message);}}
+  catch(e){busy(false);if(netErr(e))return offline().catch(x=>toast('저장 실패: '+x.message));toast('저장 실패: '+e.message);}}
 function signPrint(id){const t=TX.find(x=>x.id===id);if(!t)return;
   ask(`${t.p} · ${md(t.d)}\n사인 들어간 명세서를 공장 프린터로 인쇄할까요?`,'인쇄').then(ok=>ok&&
     run('mobileQueuePrint',{kind:'stmt',txId:t.id,partner:t.p,label:short(t.p)+' 명세서 (사인)'}).then(()=>toast('1분 안에 인쇄돼요')).catch(e=>toast('인쇄 요청 실패: '+e.message)));}
@@ -413,16 +542,51 @@ function phSug(){const q=$('ph-p').value.trim();
   $('ph-sug').innerHTML=l.map(n=>`<button class="chip" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="$('ph-p').value=this.dataset.n;$('ph-sug').innerHTML=''" data-n="${esc(n)}">${esc(n)}</button>`).join('');}
 async function phSave(){if(BUSY)return;if(!PH_NEW.length)return toast('먼저 사진을 찍어 주세요');
   const p=$('ph-p').value.trim();if(!p)return toast('업체를 골라 주세요');
-  const m=$('ph-m').value.trim(),all=PH_NEW.slice();let ok=0;
+  const m=$('ph-m').value.trim(),all=PH_NEW.slice();let ok=0,kept=0;
+  const fOf=x=>({kind:'in',partner:p,memo:m,date:PH_D&&pk(PH_D.p)===pk(p)?PH_D.d:today(),data:x.data,view:x.view,thumb:x.thumb});
   for(let i=0;i<all.length;i++){busy(true,`올리는 중… ${i+1}/${all.length}`);
-    try{const r=await run('photoAdd',{kind:'in',partner:p,memo:m,date:PH_D&&pk(PH_D.p)===pk(p)?PH_D.d:today(),data:all[i].data,view:all[i].view,thumb:all[i].thumb});
+    try{if(!navigator.onLine)throw new Error('인터넷 연결을 확인해 주세요');
+      const r=await run('photoAdd',fOf(all[i]));
       PHOTOS.unshift(r);PH_NEW.splice(PH_NEW.indexOf(all[i]),1);ok++;}
-    catch(e){busy(false);toast('올리기 실패: '+e.message);break;}}
-  busy(false);if(ok){toast(`📷 ${ok}장 저장했어요`);PH_D=null;$('ph-m').value='';$('ph-p').value='';phPrev();phRender();}}
+    catch(e){if(netErr(e)){  // 12/12 인터넷이 끊겼으면 남은 사진은 갤탭에 넣어 두고 연결되면 보냄
+        try{for(let j=i;j<all.length;j++){await obPut({cid:Date.now()+j,k:'ph',f:fOf(all[j])});PH_NEW.splice(PH_NEW.indexOf(all[j]),1);kept++;}}catch(x){busy(false);toast('저장 실패: '+x.message);}
+        break;}
+      busy(false);toast('올리기 실패: '+e.message);break;}}
+  busy(false);if(kept)obBar();
+  if(ok||kept){toast(kept?`📶 인터넷이 안 돼서 ${kept}장은 갤탭에 저장했어요 · 연결되면 저절로 보내요`:`📷 ${ok}장 저장했어요`);PH_D=null;$('ph-m').value='';$('ph-p').value='';phPrev();phRender();}}
 function phRender(){iqLoad();}  // 12/7: 최근 사진 목록 → 🔎 입고 조회(아래 iq…)
 function phOpen(id){const x=PHOTOS.find(p=>p.id===id);if(!x)return;PH_CUR=id;$('phv-t').textContent=`${short(x.p)} · ${x.at}${x.m?' · '+x.m:''}`;
   $('phv-img').src=x.th;$('phov').style.display='flex';$('phv-s').textContent=x.full?'원본 불러오는 중…':'원본은 공장 PC에 있어요 (여기는 작은 그림)';
-  if(x.full)run('photoGet',id).then(d=>{if(d){$('phv-img').src=d;$('phv-s').textContent='';}else $('phv-s').textContent='원본은 공장 PC에 있어요';}).catch(()=>$('phv-s').textContent='원본을 못 불러왔어요');}
+  if(x.full)run('photoGet',id).then(d=>{if(d){$('phv-img').src=d;$('phv-s').textContent='';}else $('phv-s').textContent='원본은 공장 PC에 있어요';}).catch(()=>$('phv-s').textContent='원본을 못 불러왔어요');
+  phHist(x);}
+// ─── 12/12 #7 같은 업체 예전 거래·입고 사진 (사장님: 입고 사진·명세서를 볼 때 그 업체 앞전 것도 같이) ───
+function ensureIdx(){return IDX?Promise.resolve(IDX):iqRun('photoIndex').then(l=>{IDX=(l||[]).map(r=>({id:r[0],p:r[1],d:r[2],m:r[3],at:r[4],full:!!r[5],o:r[6]||''}));IQ_AT=Date.now();return IDX;});}
+function needTh(ids,after){ids=ids.filter(i=>!(i in TH));if(!ids.length)return after();
+  iqRun('photoThumbs',ids).then(m=>{ids.forEach(i=>TH[i]=(m||{})[i]||'');after();}).catch(()=>{});}
+// 입고 사진 작은 그림 줄: 누르면 그 사진 (보던 창은 닫고)
+function phStrip(l,dark){return '<div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px">'+l.map(x=>
+  `<div style="flex:0 0 110px;cursor:pointer" onclick="$('stov').style.display='none';iqOpen(${x.id})"><img src="${esc(TH[x.id]||'')}" style="width:110px;height:82px;object-fit:cover;border-radius:10px;background:${dark?'#333':'#e5e7eb'};display:block">`+
+  `<div style="font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${dark?'#d1d5db':'var(--sub)'}">${md(x.d)}${x.m?' · '+esc(x.m):''}</div></div>`).join('')+'</div>';}
+function txLine(t,dark){return `<div style="padding:7px 0;border-top:1px solid ${dark?'#374151':'var(--line)'};cursor:pointer" onclick="$('phov').style.display='none';stOpen(${t.id})">`+
+  `<b>${md(t.d)}</b> · ${esc(t.it.map(i=>i[0]+(i[1]?' '+i[1]:'')+(i[2]?' '+i[2]+'개':'')+(i[3]?' × '+won(i[3]):'')).join(', '))}${SIGNED.has(String(t.id))?' ✍':''}</div>`;}
+function phHist(x){const k=pk(x.p),h=$('phv-h');h.innerHTML='';
+  const tx=TX.filter(t=>pk(t.p)===k).slice(0,6);
+  const paint_=()=>{if($('phov').style.display!=='flex')return;
+    const ph=(IDX||[]).filter(y=>pk(y.p)===k&&y.id!==x.id&&y.d!==x.d).slice(0,10);
+    h.innerHTML=`<div style="font-size:15px;font-weight:800;margin-bottom:4px">📄 ${esc(short(x.p))} 예전 거래명세서 ${tx.length?'':'<span style="font-weight:500;color:#9ca3af">없음</span>'}</div>`+tx.map(t=>txLine(t,true)).join('')+
+      (ph.length?`<div style="font-size:15px;font-weight:800;margin:10px 0 6px">📷 예전 입고 사진</div>`+phStrip(ph,true):'');
+    needTh(ph.map(y=>y.id),()=>{h.querySelectorAll('img').forEach((im,i)=>{const id=ph[i]&&ph[i].id;if(id&&TH[id])im.src=TH[id];});});};
+  paint_();ensureIdx().then(paint_).catch(()=>{});}
+// 명세서 창 아래: 그 업체 입고 사진 (명세서 날짜 전 60일 ~ 뒤 7일, 가까운 순)
+function stPh(t){const k=pk(t.p),box=$('st-ph');
+  const paint_=()=>{if(!box.isConnected)return;const td=new Date(t.d+'T00:00:00').getTime();
+    const ph=(IDX||[]).filter(y=>pk(y.p)===k).map(y=>({y,g:(td-new Date(y.d+'T00:00:00').getTime())/864e5})).filter(o=>o.g>=-7&&o.g<=60)
+      .sort((a,b)=>Math.abs(a.g)-Math.abs(b.g)).slice(0,8).map(o=>o.y);
+    const prev=TX.filter(x=>pk(x.p)===k&&x.id!==t.id).slice(0,4);
+    box.innerHTML=(ph.length?`<div style="font-size:15px;font-weight:800;margin:14px 0 6px">📷 이 업체 입고 사진</div>`+phStrip(ph):'')+
+      (prev.length?`<div style="font-size:15px;font-weight:800;margin:14px 0 2px">📄 이 업체 예전 명세서</div>`+prev.map(p=>txLine(p)).join(''):'');
+    needTh(ph.map(y=>y.id),()=>{box.querySelectorAll('img').forEach((im,i)=>{const id=ph[i]&&ph[i].id;if(id&&TH[id])im.src=TH[id];});});};
+  paint_();ensureIdx().then(paint_).catch(()=>{});}
 
 // ─── 12/7 🔎 입고 조회 (사장님 "언제 입고됐는지 찾기 편하게"): 입고 사진 전체(photoIndex)를 업체·기간·메모로 찾고 날짜별로 묶어 보기
 // 작은 그림은 화면에 보이는 것만 photoThumbs로 받음 (전체를 받으면 무거워서)
@@ -432,6 +596,13 @@ function iqLoad(force){if(!force&&IDX&&Date.now()-IQ_AT<60000)return iqRender();
   iqRun('photoCmts').then(m=>{CM=m||{};if(IDX)iqRender();}).catch(()=>{});
   iqRun('photoIndex').then(l=>{IDX=(l||[]).map(r=>({id:r[0],p:r[1],d:r[2],m:r[3],at:r[4],full:!!r[5],o:r[6]||''}));IQ_AT=Date.now();iqRender();})
     .catch(e=>{if(!IDX)$('ph-list').innerHTML=`<div class="empty">불러오기 실패: ${esc(e.message)}</div>`;});}
+// 12/12 #1: 업체별 마지막 명세서 날짜 → 입고(업체·입고일) 뒤로 명세서가 없으면 1(아직) / 2(출고했거나 7일 넘음 = 빠진 것 같음)
+let _last=null;
+function noStmt(x){if(!_last){_last={};TX.forEach(t=>{const k=pk(t.p);if(!_last[k]||_last[k]<t.d)_last[k]=t.d;});}
+  const ago=d=>new Date(Date.now()-d*864e5).toISOString().slice(0,10);
+  if(x.d<ago(45)||(_last[pk(x.p)]||'')>=x.d)return 0;
+  const out=(IDX||[]).some(y=>y.d===x.d&&pk(y.p)===pk(x.p)&&y.o);
+  return out||x.d<=ago(7)?2:1;}
 // 방금 찍은 사진(PHOTOS)도 목록에 넣고, 그 작은 그림은 다시 안 받게
 function iqMerge(){const s=new Set(IDX.map(x=>x.id));let add=false;
   PHOTOS.forEach(x=>{if(x.k!=='in')return;if(x.th)TH[x.id]=x.th;if(!s.has(x.id)){IDX.push({id:x.id,p:x.p,d:x.d,m:x.m,at:x.at,full:x.full});add=true;}});
@@ -452,11 +623,13 @@ function iqRender(){if(!IDX)return iqLoad();iqMerge();
   const q=$('ph-q').value.trim(),[a,b]=iqRange();
   const inPer=IDX.filter(x=>!a||(x.d>=a&&x.d<=b));
   const l0=inPer.filter(x=>(!IQ_P||pk(x.p)===IQ_P)&&(!q||hasText(x.p+' '+x.m+' '+iqCmtTxt(x),q)));
-  const l=l0.filter(x=>IQ_OUT==='all'||(IQ_OUT==='out')===!!x.o);
-  // 12/7 출고: 입고(업체·입고일) 단위 묶음 수
+  // 12/12 #1 입고했는데 명세서 안 나감: 그 입고일 이후 그 업체 명세서가 없음 (최근 45일 입고만)
   const gk=x=>x.d+'|'+pk(x.p),gN=a=>new Set(a.map(gk)).size;
-  $('iq-out').innerHTML=`<button class="iqb${IQ_OUT==='in'?' on':''}" onclick="iqSet('out','in')">🏭 출고 전 <small>${gN(l0.filter(x=>!x.o))}</small></button>`+
-    `<button class="iqb${IQ_OUT==='out'?' on':''}" onclick="iqSet('out','out')">✅ 출고완료 <small>${gN(l0.filter(x=>x.o))}</small></button>`;
+  const gOut=new Set(IDX.filter(y=>y.o).map(gk));
+  const l=l0.filter(x=>IQ_OUT==='all'||(IQ_OUT==='nost'?noStmt(x):(IQ_OUT==='out')===gOut.has(gk(x))));
+  $('iq-out').innerHTML=`<button class="iqb${IQ_OUT==='in'?' on':''}" onclick="iqSet('out','in')">🏭 출고 전 <small>${gN(l0.filter(x=>!gOut.has(gk(x))))}</small></button>`+
+    `<button class="iqb${IQ_OUT==='out'?' on':''}" onclick="iqSet('out','out')">✅ 출고완료 <small>${gN(l0.filter(x=>gOut.has(gk(x))))}</small></button>`+
+    `<button class="iqb${IQ_OUT==='nost'?' on':''}" onclick="iqSet('out','nost')" style="${IQ_OUT==='nost'?'':'color:#b91c1c'}">🧾 명세서 안 나감 <small>${gN(l0.filter(noStmt))}</small></button>`;
   // 기간 버튼 + 📅 날짜 고르기
   const isDay=/^\d{4}/.test(IQ_PER);
   $('iq-per').innerHTML=[['all','전체'],['today','오늘'],['week','이번 주'],['month','이번 달'],['last','지난달'],['m3','3개월']]
@@ -476,7 +649,8 @@ function iqRender(){if(!IDX)return iqLoad();iqMerge();
   show.forEach(x=>{if(x.d!==cur){if(cg)h+='</div>';cg='';cur=x.d;const dl=l.filter(y=>y.d===x.d);
       h+=`<div class="iqd">${iqDay(x.d)} <small>${new Set(dl.map(y=>pk(y.p))).size}곳 · ${dl.length}장</small></div>`;}
     if(gk(x)!==cg){if(cg)h+='</div>';cg=gk(x);const g=IDX.filter(y=>gk(y)===cg),o=g.find(y=>y.o),ms=[...new Set(g.map(y=>y.m).filter(Boolean))].join(', ');
-      h+=`<div class="iqg"><div style="flex:1;min-width:0"><b>${esc(short(x.p))}</b> <small>${esc(ms)}${ms?' · ':''}${g.length}장</small></div>`+
+      const ns=noStmt(x);
+      h+=`<div class="iqg"><div style="flex:1;min-width:0"><b>${esc(short(x.p))}</b> <small>${esc(ms)}${ms?' · ':''}${g.length}장</small>${ns?` <span class="tag" style="background:${ns===2?'#fee2e2;color:#b91c1c':'#fff4e0;color:#b45309'}">🧾 명세서 ${ns===2?'안 나감':'아직'}</span>`:''}</div>`+
         (o?`<span class="iqok">✅ 출고 ${esc(o.o.slice(5,16).replace('-','/'))}</span><button class="iqb" onclick="iqOut('${x.d}','${esc(pk(x.p))}',false)">취소</button>`
           :`<button class="iqb on" onclick="iqOut('${x.d}','${esc(pk(x.p))}',true)">📦 출고완료</button>`)+`<button class="iqb" title="메모" data-k="${esc(cg)}" onclick="iqCmtOpen(this.dataset.k)">💬</button></div>`+iqCmtHtml(cg)+`<div class="phg">`;}
     h+=`<div class="ph${x.o?' out':''}" data-id="${x.id}" onclick="iqTap(${x.id})">${DEL===x.id?`<button class="phdel" onclick="event.stopPropagation();iqDel(${x.id})">🗑 지우기</button>`:''}<img data-id="${x.id}"${TH[x.id]?` src="${esc(TH[x.id])}"`:''} alt=""><div><b>${esc(short(x.p))}</b> ${esc(x.m||'')}${x.m?' · ':''}${esc((x.at||'').slice(11,16))}</div></div>`;});
@@ -582,9 +756,14 @@ function stOpen(id){const t=TX.find(x=>x.id===id);if(!t)return;const sum=stSum(t
     <table><tr><th>품목</th><th>수량</th><th>단가</th><th>공급가액</th></tr>${t.it.map(i=>`<tr><td>${esc(i[0])}${i[1]?' <span style="color:#2563eb">'+esc(i[1])+'</span>':''}</td>
       <td class="r">${i[2]||''}</td><td class="r u">${i[3]?won(i[3]):''}</td><td class="r a">${i[2]*i[3]?won(i[2]*i[3]):''}</td></tr>`).join('')}</table>
     <div class="tot">${sum?`공급가액 합계 ${won(sum)}원 <small>${t.c?'(현금)':'* VAT 별도'}</small>`:'<small>금액은 사무실 장부에 있어요 (공급가만 적은 명세서)</small>'}</div>
-    <div class="sg">인수자 서명 ${sp?'<img id="st-sign" alt="불러오는 중…">':'<span style="color:#999">아직 없음</span>'}</div></div>`;
+    <div class="sg">인수자 서명 ${sp?'<img id="st-sign" alt="불러오는 중…">':SIGNED.has(String(id))?'<span style="color:#0f766e">✅ 받음 (불러오는 중)</span>':SR[String(id)]?`<span style="color:#b45309">🚚 링크 보냄 ${esc(String(SR[String(id)]).slice(5,16).replace('-','/'))} · 아직 서명 없음</span>`:'<span style="color:#999">아직 없음</span>'}</div></div>
+    <div id="st-ph"></div>`;
+  if(id<0){$('st-btns').innerHTML=`<div style="width:100%;font-size:15px;color:#b45309;font-weight:700">📶 아직 사무실로 못 보낸 명세서예요 — 인터넷 연결되면 저절로 보내져요</div><button class="big ok" onclick="$('stov').style.display='none';signOpen(${id})">✍ 사인</button><button class="big" onclick="$('stov').style.display='none'">닫기</button>`;
+    $('stov').style.display='flex';return;}
+  stPh(t);
   const ed=canEdit(t);
   $('st-btns').innerHTML=`<button class="big pri" onclick="stPrint(${id})">🖨 인쇄</button><button class="big ok" onclick="$('stov').style.display='none';signOpen(${id})">✍ 사인</button>`+
+    (SIGNED.has(String(id))?'':`<button class="big" onclick="$('stov').style.display='none';signShare(${id})">🚚 서명 링크</button>`)+
     (ed?`<button class="big" onclick="stEdit(${id})">✏ 고치기</button><button class="big" style="color:var(--red)" onclick="stDel(${id})">🗑 지우기</button>`:'')+
     `<button class="big" onclick="$('stov').style.display='none'">닫기</button>`+
     (ed?'':`<div style="width:100%;font-size:14px;color:var(--muted);margin-top:6px">${/^TB/.test(t.no||'')?'계산서·입금 처리된 명세서라':(/^MB/.test(t.no||'')?'사장님 휴대폰에서 발행한 명세서라':'사무실에서 발행한 명세서라')} 고치기·지우기는 사무실 PC에서 해요</div>`);
@@ -614,6 +793,50 @@ function iRender(){const q=$('i-q').value.trim(),all=items();
     +(l.length>200?`<div class="empty">200개까지만 보여요 — 글자를 더 넣어 주세요</div>`:'')+(q?'':'<div class="empty">최근 품목 60개 · 거래처나 품목을 검색하세요</div>')
     :'<div class="empty">찾는 품목이 없어요</div>';}
 
+// ─── 📶 12/12 #8 인터넷 끊겨도 저장 ───
+// 못 보낸 명세서(k:'tx')·사인('sign')·입고 사진('ph')을 갤탭 안(IndexedDB 'hg_outbox')에 모아 두고, 연결되면 오래된 것부터 저절로 보냄
+// 다시 보내도 두 번 안 생김: 명세서는 서버가 같은 날·업체·금액이면 {dup, id}로 돌려줌, 사진·사인은 cid를 사진 번호로 씀
+const netErr=e=>!navigator.onLine||/인터넷 연결/.test(String(e&&e.message||''));
+let _ob=null;
+function obDb(){return _ob||(_ob=new Promise((res,rej)=>{const r=indexedDB.open('hg_outbox',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'cid'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));}
+function obTx(mode,fn){return obDb().then(db=>new Promise((res,rej)=>{const t=db.transaction('q',mode),s=t.objectStore('q'),r=fn(s);
+  t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error||new Error('갤탭 저장 실패'));}));}
+const obPut=x=>obTx('readwrite',s=>s.put(x)),obDel=cid=>obTx('readwrite',s=>s.delete(cid)),obAll=()=>obTx('readonly',s=>s.getAll()).then(l=>(l||[]).sort((a,b)=>a.cid-b.cid));
+let OB_N=0,OB_RUN=false;
+function obBar(){obAll().then(l=>{OB_N=l.length;let b=$('obar');
+  if(!b){b=document.createElement('button');b.id='obar';b.onclick=()=>obFlush(true);
+    b.style.cssText='position:fixed;top:10px;right:14px;z-index:40;border:0;border-radius:20px;padding:10px 16px;font:inherit;font-size:15px;font-weight:800;background:#fef3c7;color:#92400e;box-shadow:0 2px 10px rgba(0,0,0,.2)';document.body.appendChild(b);}
+  const bad=l.filter(x=>x.err).length;
+  b.style.display=l.length?'block':'none';b.textContent=bad?`⚠ 못 보낸 것 ${bad}건 — 눌러서 보기`:`📶 못 보낸 것 ${l.length}건 · 연결되면 저절로 보내요`;}).catch(()=>{});}
+async function obFlush(say){if(OB_RUN)return;let l;try{l=await obAll();}catch(e){return;}if(!l.length)return obBar();
+  if(say&&l.some(x=>x.err))return obBad(l.filter(x=>x.err));
+  if(!navigator.onLine){if(say)toast('아직 인터넷이 안 돼요');return;}
+  OB_RUN=true;let sent=0;
+  try{for(const x of l){if(x.err)continue;
+    try{if(x.k==='tx'){let r=await run('mobileSaveTx',x.f);
+        const id=r&&(r.id||0);if(!id)throw new Error('저장 응답이 이상해요');
+        const t=TX.find(y=>y.id===-x.cid);if(t)t.id=id;else TX.unshift(Object.assign({},x.t,{id}));
+        // 이 명세서를 기다리던 사인은 진짜 번호로
+        for(const s of l.filter(y=>y.k==='sign'&&y.f.txId===String(-x.cid))){s.f.txId=String(id);s.f.partner=x.f.partner;await obPut(s);}
+        if(SIGNED.has(String(-x.cid)))SIGNED.add(String(id));}
+      else if(x.k==='sign'){if(+x.f.txId<0)continue;const r=await run('photoAdd',Object.assign({},x.f,{cid:String(x.cid)}));PHOTOS.unshift(r);SIGNED.add(String(x.f.txId));}
+      else if(x.k==='ph'){const r=await run('photoAdd',Object.assign({},x.f,{cid:String(x.cid)}));PHOTOS.unshift(r);}
+      await obDel(x.cid);sent++;}
+    catch(e){if(netErr(e))break;x.err=String(e.message||e);await obPut(x);}}}
+  finally{OB_RUN=false;}
+  _names=null;_items=null;_last=null;obBar();
+  if(sent){toast(`📶 연결됐어요 · 모아 둔 ${sent}건 보냈어요`);const c=document.querySelector('.page.on');if(c)paint(c.id.slice(2));}}
+// 서버가 거절한 것(거래처·품목 오류 등): 내용을 보여 주고 지울지 묻기
+async function obBad(l){for(const x of l){const what=x.k==='tx'?`명세서 ${x.f.partner} ${md(x.f.date)}`:x.k==='sign'?`사인 ${x.f.partner}`:`입고 사진 ${x.f.partner}`;
+  if(await ask(`보내지 못한 ${what}\n이유: ${x.err}\n\n이건 지울까요? (사무실에 따로 말해 주세요)`,'지우기')){await obDel(x.cid);if(x.k==='tx')TX=TX.filter(t=>t.id!==-x.cid);}
+  else{delete x.err;await obPut(x);}}obBar();obFlush();}
+addEventListener('online',()=>setTimeout(()=>obFlush(),1500));
+setInterval(()=>{if(OB_N&&navigator.onLine)obFlush();},60000);
+// 껐다 켜도: 못 보낸 명세서를 목록에 다시 보이게
+obAll().then(l=>{l.filter(x=>x.k==='tx').forEach(x=>{if(!TX.some(t=>t.id===-x.cid))TX.unshift(Object.assign({},x.t));});
+  l.filter(x=>x.k==='sign').forEach(x=>SIGNED.add(String(x.f.txId)));obBar();obFlush();}).catch(()=>{});
+
 // ─── 시작 ───
 // 이 기기가 예전에 사장님 알림(🔔)을 받게 돼 있었으면 끊음 — 갤탭엔 매출·입금 알림이 오면 안 됨
 if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(r=>r.pushManager&&r.pushManager.getSubscription()).then(s=>s&&s.unsubscribe()).catch(()=>{});
@@ -640,7 +863,11 @@ function wallOpen(){if($('wallf'))return;const f=document.createElement('iframe'
 addEventListener('message',e=>{if(e.data==='wall-close'&&$('wallf')){$('wallf').remove();LAST=Date.now();go('stmt');}
   if(e.data&&e.data.wall==='open'&&$('wallf')){LAST=Date.now();wallGo(e.data);}});   // 12/11: 벽 화면은 그대로 두고 그 위에 창
 // 12/11 사장님: 벽 화면에서 누른 명세서·입고 사진을 바로 열기 (오늘 것이라 아직 안 받았으면 한 번 새로 받고 다시)
-let WL_PH=[];
+let WL_PH=[],WL_MISS=[];
+// 명세서 안 나간 입고 → 명세서 칸에 업체 넣고 이동 (쓰던 게 있으면 물어봄)
+async function missWrite(i){const x=(WL_MISS[i]||[])[0];if(!x)return;
+  if(rowsOf().some(r=>r.name)&&!await ask('명세서 칸에 쓰던 내용이 있어요.\n지우고 새로 쓸까요?','새로 쓰기'))return;
+  wallLeave();resetStmt(false);$('s-p').value=x.p;go('stmt');rList();toast(`${short(x.p)} ${md(x.d)} 입고 명세서 — 오른쪽에서 품목을 골라요`);}
 // 벽 화면 위에서 다른 화면으로 가야 하는 버튼(고치기·사진 추가)은 벽 화면을 닫고 감
 function wallLeave(){if($('wallf'))$('wallf').remove();$('wlov').style.display='none';LAST=Date.now();}
 function wlShow(t,h){$('wl-t').textContent=t;$('wl-b').innerHTML=h;$('wlov').style.display='flex';}
@@ -654,6 +881,17 @@ function wallGo(t,again){
       `<div class="ph tap" onclick="phOpen(WL_PH[${i}].id)" style="border-radius:12px;overflow:hidden;background:#000;position:relative"><img src="${p.th}" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover">`+
       `<div style="position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.8));color:#fff;padding:14px 8px 6px;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(short(p.p))} · ${esc(String(p.at).slice(11,16))}${p.m?' · '+esc(p.m):''}</div></div>`).join('')+'</div>'
       :'<div class="empty">오늘 입고 사진이 없어요</div>');}
+  else if(t.go==='swait'){  // 12/12 🚚 링크 보냈는데 서명 아직
+    const ago=new Date(Date.now()-14*864e5).toISOString().slice(0,10);
+    const l=TX.filter(x=>SR[String(x.id)]&&String(SR[String(x.id)])>=ago&&!SIGNED.has(String(x.id)));
+    if(l.length||again)return wlShow(`🚚 서명 기다리는 명세서 ${l.length}건`,l.length?l.map(txRow).join('')+'<div class="empty" style="padding:12px 0">누르면 명세서 → 🚚 서명 링크로 다시 보낼 수 있어요</div>':'<div class="empty">서명 기다리는 명세서가 없어요 👍</div>');}
+  else if(t.go==='miss'){  // 12/12 입고했는데 명세서 안 나감 (입고일·업체 묶음)
+    return ensureIdx().then(()=>{const g={};IDX.forEach(x=>{if(noStmt(x)!==2)return;const k=x.d+'|'+pk(x.p);(g[k]=g[k]||[]).push(x);});
+      const l=Object.values(g).sort((a,b)=>a[0].d.localeCompare(b[0].d));WL_MISS=l;
+      wlShow(`🧾 명세서 안 나간 입고 ${l.length}곳`,l.length?l.map((a,i)=>{const x=a[0],o=a.find(y=>y.o);
+        return `<div class="li"><div class="m tap" onclick="iqOpen(WL_MISS[${i}][0].id)"><div class="n" style="font-size:19px">${esc(x.p)}</div><div class="d">입고 ${md(x.d)} · ${a.length}장${x.m?' · '+esc(x.m):''}${o?' · ✅ 출고 '+esc(o.o.slice(5,10).replace('-','/')):''}</div></div>
+          <button class="btn" onclick="missWrite(${i})">📄 명세서 쓰기</button></div>`;}).join('')+'<div class="empty" style="padding:12px 0">입고한 날 뒤로 그 업체 명세서가 없는 것 (출고했거나 7일 넘은 것) · 월말에 한 번에 쓰는 업체면 그냥 두셔도 돼요</div>'
+        :'<div class="empty">명세서 빠진 입고가 없어요 👍</div>');}).catch(e=>toast('불러오기 실패: '+e.message));}
   else return;
   if(again)return toast('못 찾았어요 — 잠시 뒤 다시 해 주세요');
   toast('불러오는 중…');
