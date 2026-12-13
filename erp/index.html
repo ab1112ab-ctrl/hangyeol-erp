@@ -163,7 +163,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='69c07b2f11';(function(){var last=Date.now();
+<script>window.HG_VER='4dc6192ac6';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -366,7 +366,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('p-add'
 function toast(t){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(m._t);m._t=setTimeout(()=>m.style.display='none',2200);}
 function tab(p){document.querySelectorAll('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));window.scrollTo(0,0);
-  if(p==='find'){qSug();setTimeout(()=>$('q').focus(),50);}
+  if(p==='find'){qSug();if(!$('q').value.trim())find();else setTimeout(()=>$('q').focus(),50);}  // 12/13: 비어 있으면 자판 안 띄우고 최근 명세서를 보여 줌
   if(p==='add'){if(!$('a-items').children.length)resetAdd();loadQueue();loadDrafts();}
   if(p==='photo')loadPhotos();}
 
@@ -984,7 +984,11 @@ function qPick(v){$('q').value=v;FM='';find();qSug();$('q').blur();}
 let FM='';  // 고른 달 ('' = 전체)
 function find(){
   const q=$('q').value.trim();
-  if(!q){FM='';$('found').innerHTML='<div class="empty">거래처나 품목을 입력하세요</div>';return;}
+  if(!q){FM='';  // 12/13 사장님: 검색 탭 들어가면 최근에 발행한 거래명세서가 바로 밑에 (카드매출·홈택스 월합계 빼고)
+    const rec=TX.filter(t=>t.t==='매출'&&!t.card&&!t.ht).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id).slice(0,20);
+    $('found').innerHTML=rec.length?`<div style="font-size:13px;font-weight:700;color:var(--sub);margin:0 2px 6px">🧾 최근 발행한 거래명세서 <span style="font-weight:400;color:var(--muted)">· 위에 업체·품목을 치면 검색</span></div>`+
+      rec.map(t=>txRow(t)+`<div class="items">${t.it.map(i=>`<div><span>${esc(i[0])} ${esc(i[1])}</span><span>${i[3]?`${i[2]}개 × ${won(i[3])}`:`${i[2]?i[2]+'개 · ':''}${won(i[4])}`}</span></div>`).join('')}</div>`).join('')
+      :'<div class="empty">거래처나 품목을 입력하세요</div>';return;}
   const all=TX.filter(t=>hasText(t.p,q)||t.it.some(i=>hasText(i[0],q)||hasText(i[1],q))||(t.wn&&String(t.wn).toLowerCase().includes(q.toLowerCase())));
   if(!all.length){$('found').innerHTML='<div class="empty">찾는 거래가 없어요</div>';return;}
   const S=l=>{const s=l.filter(t=>t.t==='매출'),b=l.filter(t=>t.t==='매입');
@@ -1265,7 +1269,7 @@ function sub(ask){
   return navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription().then(function(s){
     return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID)})})})
   .then(function(s){google.script.run.withSuccessHandler(function(){if(ask){msg('🔔 알림 켰어요');paint()}})
-    .withFailureHandler(function(e){ask&&msg('알림 등록 실패: '+e.message)}).appPushSub(JSON.parse(JSON.stringify(s)))})
+    .withFailureHandler(function(e){ask&&msg('알림 등록 실패: '+e.message)}).appPushSub(Object.assign(JSON.parse(JSON.stringify(s)),{o:'erp1'}))})  // 12/13 o: 새 주소(/erp/) 등록 표시 → PC가 예전 주소 등록을 지움(알림 두 번 막기)
   .catch(function(e){ask&&msg('알림 켜기 실패: '+e.message)});
 }
 function pushOn(){
