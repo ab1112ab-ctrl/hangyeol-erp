@@ -4,6 +4,9 @@
      그 한 건의 업체·날짜·품목·수량만 보임(금액·다른 거래 없음), 서명은 한 번만. ERP 서버 주소·열쇠는 여기 없음 -->
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="robots" content="noindex"><title>한결연마 · 물품 수령 서명</title>
+<!-- 12/13 카톡 미리보기 카드: 로고 + 한결연마 이름 (사장님: 이상한 링크로 안 보이게) -->
+<meta property="og:title" content="한결연마 거래명세서 수령 서명"><meta property="og:description" content="시흥 한결연마(평면·성형연마) · 받으신 물건 확인 후 서명해 주세요">
+<meta property="og:image" content="https://ab1112ab-ctrl.github.io/hangyeol-erp/icon-512.png"><meta property="og:site_name" content="한결연마"><meta property="og:type" content="website">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -31,7 +34,11 @@ button.pri{background:#414040;border-color:#414040;color:#fff}
 const API='https://script.google.com/macros/s/AKfycbxSZd3SXw7VY3eJ4PhA-21P9oZIKCSJpsJDayC-dNh96BRKo2rEj4cZ5njyEocFSFh3_Q/exec';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const m=(location.hash||'').match(/^#(\d{10,16})\.([0-9a-f]{16})$/),ID=m&&m[1],T=m&&m[2];
+// 12/13 짧은 주소 s#아이디36.열쇠36 (36진법) — 예전 sign.html#거래id.열쇠16진 도 그대로 됨 (이미 찍힌 QR)
+const b36=s=>{let n=0n;for(const ch of s)n=n*36n+BigInt(parseInt(ch,36));return n;};
+const m=(()=>{const h=location.hash||'';let x=h.match(/^#(\d{10,16})\.([0-9a-f]{16})$/);if(x)return x;
+  x=h.match(/^#([0-9a-z]{6,11})\.([0-9a-z]{1,14})$/);if(!x)return null;
+  try{const id=b36(x[1]).toString(),t=b36(x[2]).toString(16).padStart(16,'0');return t.length===16?[h,id,t]:null;}catch(e){return null;}})(),ID=m&&m[1],T=m&&m[2];
 function call(o){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({id:ID,t:T},o))})
   .then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error||'실패');return j.res;});}
 function show(h){$('main').outerHTML='<div id="main" style="display:contents">'+h+'</div>';}
