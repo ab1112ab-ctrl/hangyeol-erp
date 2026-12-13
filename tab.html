@@ -227,7 +227,7 @@ var qrSvg = (function () {
   };
 })();
 if (typeof module !== 'undefined') module.exports = qrSvg;
-</script><script>window.HG_VER='10c9bdf2fb';(function(){var last=Date.now();
+</script><script>window.HG_VER='69c07b2f11';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -477,7 +477,7 @@ async function signShare(id){const t=TX.find(x=>x.id===id);if(!t||BUSY)return;
   if(id<0)return toast('아직 못 보낸 명세서예요 — 인터넷 연결되면 다시 눌러 주세요');
   busy(true,'링크 만드는 중…');
   try{const r=await run('signLink',id);busy(false);const n=new Date();SR[String(id)]=`${today()} ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
-    const text=`[한결연마] ${short(t.p)} ${md(t.d)} 거래명세서\n물건 받으시면 아래 링크를 눌러 서명해 주세요.`;
+    const text=`[한결연마] ${md(t.d)} 명세서 수령 서명 부탁드립니다`;  // 12/13 짧게
     linkShow(t,r.url,text);const c=document.querySelector('.page.on');if(c&&c.id==='p-sign')gRender();}
   catch(e){busy(false);toast('링크 실패: '+e.message);}}
 // 링크 창: 카톡·문자로 보내기(공유) / 복사 / QR (받는 분·기사님이 이 화면을 찍어도 됨)
@@ -487,7 +487,7 @@ function linkShow(t,url,text){
     <div style="flex:1;min-width:240px;font-size:16px;line-height:1.6">받는 분 휴대폰 카메라로 이 QR을 찍거나,<br>아래 버튼으로 카톡·문자로 보내 주세요.<br>서명하면 명세서 서명칸에 저절로 들어가요.
       <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="big pri" id="lk-sh">📤 카톡·문자로 보내기</button><button class="big" id="lk-cp">📋 링크 복사</button></div>
       <div style="font-size:12px;color:var(--muted);word-break:break-all;margin-top:10px">${esc(url)}</div></div></div>`);
-  $('lk-sh').onclick=()=>{if(navigator.share)navigator.share({title:'한결연마 물품 수령 서명',text:text,url:url}).catch(()=>{});else toast('이 기기는 공유가 안 돼요 — 링크 복사를 눌러 주세요');};
+  $('lk-sh').onclick=()=>{if(navigator.share)navigator.share({text:text,url:url}).catch(()=>{});else toast('이 기기는 공유가 안 돼요 — 링크 복사를 눌러 주세요');};
   $('lk-cp').onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(text+'\n'+url):Promise.reject()).then(()=>toast('📋 복사했어요 — 카톡에 붙여 넣으세요')).catch(()=>toast('복사가 안 돼요'));};}
 let SIGN_ID=0,SIGN_N=0,SIGN_AUTO=0;
 function signOpen(id){const t=TX.find(x=>x.id===id);if(!t)return;SIGN_ID=id;
