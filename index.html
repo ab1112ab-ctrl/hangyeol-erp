@@ -113,7 +113,7 @@ html.tab #n-act{grid-template-columns:repeat(2,1fr)!important;gap:8px!important}
 html.tab #mailbox,html.tab #upbox,html.tab #askbox{align-items:center}
 html.tab #mailbox .card,html.tab #upbox .card,html.tab #askbox .card{border-radius:16px!important}
 html.tab #msg{bottom:30px;font-size:16px;padding:12px 22px}
-</style><meta name="theme-color" content="#1d1f24"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><title>한결연마 ERP</title><script>try{if(/k=/.test(location.hash))localStorage.removeItem('hg_role');else if(localStorage.getItem('hg_role')==='tab')location.replace('tab.html');}catch(e){}</script><script>
+.symbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 10px;font-size:13px;color:var(--muted)}.symbar button{min-width:42px;height:38px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:19px;color:inherit;color:#222}</style><meta name="theme-color" content="#1d1f24"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><title>한결연마 ERP</title><script>try{if(/k=/.test(location.hash))localStorage.removeItem('hg_role');else if(localStorage.getItem('hg_role')==='tab')location.replace('tab.html');}catch(e){}</script><script>
 (function(){
 function ls(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
 function key(){return ls('hg_key')}
@@ -163,7 +163,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='1ea4bd10e4';(function(){var last=Date.now();
+<script>window.HG_VER='470b034e4a';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -202,7 +202,7 @@ setInterval(chk,5*60000);document.addEventListener('visibilitychange',function()
       <label class="fl">거래처<input id="a-p" autocomplete="off" placeholder="업체 이름 (자음만 가능)" oninput="debP()" onfocus="sugP()" onblur="setTimeout(()=>$('a-sug').innerHTML='',200)"></label>
       <div id="a-sug" style="margin:-6px 0 10px"></div>
       <label class="fl">날짜<input id="a-d" type="date"></label>
-      <div id="a-items"></div>
+      <div id="a-items"></div><div class="symbar" id="symb"></div>
       <button class="btn" style="margin:4px 0 10px" onclick="addItem()">＋ 품목 추가</button>
       <label style="display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px"><input type="checkbox" id="a-cash" onchange="addSum()"> 현금 거래 (부가세 없음)</label>
       <div id="a-sum" style="font-size:15px;margin-bottom:12px"></div>
@@ -1216,6 +1216,16 @@ setInterval(()=>{if($('p-add').classList.contains('on'))aHist();},800);
 if(isTab()){const s=uiGet('tab_start','home');let first=false;try{first=!sessionStorage.getItem('ui_started');sessionStorage.setItem('ui_started','1')}catch(e){}
   if(first&&s==='wall')location.replace('wall.html');else if(first&&s!=='home')setTimeout(()=>tab(s),0);}
 load();
+// 특수문자 빠른입력 (PC ERP SYM_LIST와 같음, 12/13) - 마지막으로 누른 품명·규격 칸에 넣음
+const SYM_LIST=['∅','×','±','°','·'];let SYMIN=null;
+document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.matches&&t.matches('.it .n,.it .s'))SYMIN=t;});
+function symBar(){return '<div class="symbar">특수문자 '+SYM_LIST.map(s=>`<button type="button" onmousedown="event.preventDefault()" onclick="symIns('${s}')">${s}</button>`).join('')+'</div>';}
+function symIns(s){const a=document.activeElement,i=(a&&a.matches&&a.matches('.it .n,.it .s'))?a:SYMIN;
+  if(!i||!i.isConnected){toast('품명이나 규격 칸을 먼저 누르세요');return;}
+  const p=i.selectionStart==null?i.value.length:i.selectionStart,q=i.selectionEnd==null?i.value.length:i.selectionEnd;
+  i.value=i.value.slice(0,p)+s+i.value.slice(q);i.focus();try{i.setSelectionRange(p+s.length,p+s.length);}catch(e){}
+  i.dispatchEvent(new Event('input',{bubbles:true}));}
+document.getElementById('symb').outerHTML=symBar();
 </script>
 <style>
 #bell{position:relative;border:1px solid var(--line);background:none;color:var(--sub);border-radius:8px;padding:5px 9px;font-size:15px}
