@@ -163,7 +163,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='4dc6192ac6';(function(){var last=Date.now();
+<script>window.HG_VER='5ff14222e6';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -323,6 +323,7 @@ setInterval(chk,5*60000);document.addEventListener('visibilitychange',function()
 <div id="askbox"style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;align-items:flex-end;justify-content:center">
   <div class="card" style="width:100%;max-width:520px;margin:0;border-radius:16px 16px 0 0;padding:18px 16px 24px">
     <div id="ask-msg" style="font-size:15px;line-height:1.6;white-space:pre-wrap;margin-bottom:16px"></div>
+    <input type="text" inputmode="numeric" id="ask-num" placeholder="받은 금액(VAT 포함)" style="display:none;width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);margin-bottom:8px">
     <input type="date" id="ask-date" style="display:none;width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);margin-bottom:14px">
     <div style="display:flex;gap:8px"><button class="big" id="ask-no">취소</button><button class="big pri" id="ask-yes">확인</button></div>
   </div>
@@ -347,11 +348,12 @@ const days=x=>Math.round((new Date(today())-new Date(x))/86400000);
 // 아무 일도 안 생겨서(제이에스케이 '수정 + PC 인쇄' 11/2) 화면 안에 직접 그리는 확인 창으로 바꿈
 // date를 주면 날짜 칸이 같이 나오고 확인 시 그 날짜(문자)를 돌려줌 (💳 결제일, v13)
 // v14 (2026-11-13): 자판이 열린 채로 확인 창이 뜨면 '확인'을 누를 때 자판이 먼저 닫히며 화면이 움직여 눌림이 안 먹던 일 → 창 띄우기 전에 자판 닫기
-function ask(msg,date){const ae=document.activeElement;if(ae&&ae.blur&&ae!==document.body)ae.blur();
+function ask(msg,date,num){const ae=document.activeElement;if(ae&&ae.blur&&ae!==document.body)ae.blur();
   return new Promise(res=>{const b=$('askbox');$('ask-msg').textContent=msg;b.style.display='flex';
   const di=$('ask-date');di.style.display=date?'block':'none';if(date)di.value=date;
+  const ni=$('ask-num');ni.style.display=num?'block':'none';ni.value='';  // 💵 일부 입금 금액 (12/16): num이면 {a,d}로 돌려줌
   const done=v=>{b.style.display='none';$('ask-yes').onclick=$('ask-no').onclick=b.onclick=null;res(v);};
-  $('ask-yes').onclick=()=>done(date?(di.value||date):true);$('ask-no').onclick=()=>done(false);b.onclick=e=>{if(e.target===b)done(false);};});}
+  $('ask-yes').onclick=()=>done(num?{a:Number(ni.value.replace(/[^\d]/g,''))||0,d:di.value||date}:date?(di.value||date):true);$('ask-no').onclick=()=>done(false);b.onclick=e=>{if(e.target===b)done(false);};});}
 // 저장 중 표시: 서버가 몇 초 걸리는 동안 화면이 멈춘 것처럼 보여 여러 번 누르던 일 → 가운데 '저장 중…' + 두 번 누르기 막기 (v14)
 let BUSY=false;
 function busy(on,t){BUSY=on;let m=$('busy');if(!m){m=document.createElement('div');m.id='busy';
@@ -389,6 +391,7 @@ function load(){
 }
 const sales=()=>TX.filter(t=>t.t==='매출');
 const unpaidTx=()=>sales().filter(t=>!t.card&&!t.paid);
+const ptSum=t=>(t.pa||[]).reduce((s,p)=>s+(+p.a||0),0),due=t=>t.paid?0:Math.max(0,t.g-ptSum(t));  // 💵 일부 입금 뺀 남은 금액 (12/16)
 
 function render(){
   const td=today(),ym=td.slice(0,7),y=td.slice(0,4),d=new Date();
@@ -397,7 +400,7 @@ function render(){
   const m=d.getMonth()+1,dim=new Date(d.getFullYear(),m,0).getDate();
   let yP=0;for(let i=1;i<=m;i++)yP+=i<m?PREV[i]:PREV[i]*d.getDate()/dim;
   const dp=yP?Math.round((yS-yP)/yP*100):null,pct=Math.round(mS/GOAL*100);
-  const un=unpaidTx(),unSum=un.reduce((s,t)=>s+t.g,0);
+  const un=unpaidTx(),unSum=un.reduce((s,t)=>s+due(t),0);
   const tS=sum(sales().filter(t=>t.d===td));
   $('kpis').innerHTML=`
     <div class="kpi" onclick="openMonth('${ym}')"><div class="t">${m}월 매출<span class="u">공급가</span></div><div class="v" style="color:var(--acc)">${man(mS)}</div>
@@ -762,7 +765,7 @@ function todo(ym){
       niPrev.size?`지난달분 ${niPrev.size}곳 남음: ${esc(prevNames.slice(0,3).join(', '))}`:niAll.size?'월말에 발행 · 눌러서 발행 표시':'모두 발행됨',niAll.size?`${niAll.size}곳`:'✓',niAll.size?'niList()':'')+
     '<div id="ni-list" class="items" style="display:none"></div>'+
     row(old.some(t=>days(t.d)>=60)?'var(--red)':old.length?'#f39c12':'var(--sale)','30일 넘은 미수',
-      old.length?`${oldP.size}곳 · 미수 탭에서 보기 →`:'없음',old.length?man(old.reduce((s,t)=>s+t.g,0)):'✓',old.length?"tab('unpaid')":'');
+      old.length?`${oldP.size}곳 · 미수 탭에서 보기 →`:'없음',old.length?man(old.reduce((s,t)=>s+due(t),0)):'✓',old.length?"tab('unpaid')":'');
 }
 
 // 이번 달 거래처별 매출 TOP 5 (카드매출 제외)
@@ -821,13 +824,14 @@ function noteTx(id){const t=TX.find(x=>x.id===id);if(!t)return;NOTE_ID=id;
   const el=$('n-text');el.value=t.wn||NOTE_TPL;$('notebox').style.display='flex';}
 // v36 (11/18 사장님: 거래 누르면 나오는 창에 인쇄·저장·삭제 같은 버튼): 그 거래로 바로 할 일 버튼
 function noteAct(t){const sale=t.t==='매출'&&!t.card,id=t.id;
+  const pn=(t.pa||[]).length?`<br>💵 일부 입금 ${t.pa.map(p=>won(p.a)+'('+String(p.d).slice(5).replace('-','/')+')').join(' + ')}${t.paid?'':' · <b style="color:var(--red)">남은 '+won(due(t))+'원</b>'} <a href="#" onclick="event.preventDefault();partTx(${t.id},1)" style="font-size:12px">↩지우기</a>`:'';
   const st=t.inv==='카드'?(t.paid?'💳 카드결제'+(t.ca?' '+t.ca.slice(5).replace('-','/'):''):'💳 카드 미수'):t.paid?'✅ 입금됨':'⏳ 미수';
   const iv=!sale?'':t.inv&&t.inv!=='카드'?` · 🧾 계산서 ${/^\d{4}-\d\d-\d\d/.test(t.inv)?t.inv.slice(5,10).replace('-','/'):t.inv}`:t.ht?' · 🧾 홈택스':t.s>0&&!t.v?' · 현금':' · 🧾 미발행';
   const sg=sale?PHOTOS.find(x=>x.k==='sign'&&x.tx===String(id)):null;
   // v40: 그 업체 입고 사진 (거래일 30일 전 ~ 거래일)
   const lo=new Date(new Date(t.d)-30*864e5).toISOString().slice(0,10);
   const ins=sale?PHOTOS.filter(x=>x.k==='in'&&pk(x.p)===pk(t.p)&&x.d>=lo&&x.d<=t.d).slice(0,6):[];
-  $('n-sum').innerHTML=`공급가 ${won(t.s)} + 부가세 ${won(t.v)} = <b style="color:var(--acc)">${won(t.g)}원</b><br>${t.t==='매출'?st+iv:t.t}`+
+  $('n-sum').innerHTML=`공급가 ${won(t.s)} + 부가세 ${won(t.v)} = <b style="color:var(--acc)">${won(t.g)}원</b><br>${t.t==='매출'?st+iv:t.t}${pn}`+
     (sg?`<br>✍ 서명 받음 (${esc(sg.at.slice(5))})`:'')+
     (ins.length?`<div style="margin-top:6px">📷 입고 사진 ${ins.length}장<div style="display:flex;gap:6px;margin-top:4px;overflow:auto">${ins.map(x=>`<img src="${x.th}" onclick="phOpen(${x.id})" style="width:64px;height:64px;object-fit:cover;border-radius:8px">`).join('')}</div></div>`:'');
   const b=(ic,tx,fn,red)=>`<button class="btn" style="padding:10px 4px;font-size:14px${red?';color:var(--red)':''}" onclick="${fn}">${ic}<br>${tx}</button>`;
@@ -837,6 +841,7 @@ function noteAct(t){const sale=t.t==='매출'&&!t.card,id=t.id;
     b('📧','메일',`noteGo('mailTx',${id})`),
     t.inv==='카드'?b('💳','카드 취소',`noteGo('cardTx',${id})`):b(t.paid?'↩':'💰',t.paid?'미수로':'입금 처리',`paidTx(${id})`),
     t.inv==='카드'||t.paid?'':b('💳','카드결제',`noteGo('cardTx',${id})`),
+    t.inv==='카드'||t.paid?'':b('💵','일부 입금',`partTx(${id})`),
     b('✍',sg?'서명 다시':'서명 받기',`signOpen(${id})`),
     sg?'':b('🚚','서명 링크',`noteGo('signLinkTx',${id})`),
     b('🗑','삭제',`delTx(${id},this)`,1)].join(''):'';
@@ -850,6 +855,15 @@ function signLinkTx(id){const t=TX.find(x=>x.id===id);if(!t)return;busy(true,'�
     if(navigator.share)navigator.share({text:text,url:r.url}).catch(()=>{});
     else if(navigator.clipboard)navigator.clipboard.writeText(text+'\n'+r.url).then(()=>toast('📋 복사했어요')).catch(()=>toast('복사가 안 돼요'));})
     .withFailureHandler(e=>{busy(false);toast('링크 실패: '+e.message);}).signLink(id);}
+// 💵 일부 입금 (12/16, Code.gs mobilePart): 받은 금액·날짜 → 남은 금액만 미수, 다 받으면 입금됨. del=1이면 마지막 것 지우기
+async function partTx(id,del){const t=TX.find(x=>x.id===id);if(!t)return;let a=-1,d='';
+  if(del){if(!await ask(`${short(t.p)} ${t.d.slice(5).replace('-','/')}\n마지막 일부 입금을 지울까요?`))return;}
+  else{const r=await ask(`💵 ${short(t.p)} ${t.d.slice(5).replace('-','/')}\n합계 ${won(t.g)} · 남은 ${won(due(t))}원\n\n이번에 받은 금액과 날짜:`,today(),1);if(!r)return;
+    a=r.a;d=r.d;if(!a)return toast('금액을 넣어 주세요');if(a>due(t))return toast('남은 금액보다 커요');}
+  busy(true,'저장 중…');
+  google.script.run.withSuccessHandler(r=>{busy(false);t.pa=r.part.length?r.part:null;t.paid=r.paid;render();noteAct(t);
+    toast(del?'지웠어요':r.paid?'다 받았어요 → 입금됨':`💵 남은 ${won(due(t))}원`);})
+    .withFailureHandler(e=>{busy(false);toast('실패: '+e.message);}).mobilePart(id,a,d);}
 async function paidTx(id){const t=TX.find(x=>x.id===id);if(!t)return;const on=!t.paid;
   if(!await ask(`${short(t.p)} ${t.d.slice(5).replace('-','/')} ${won(t.g)}원 (VAT 포함)\n${on?'입금 완료로':'미수로 되돌려'} 바꿀까요?`))return;
   busy(true,'저장 중…');
@@ -882,7 +896,7 @@ const sinceEnd=ym=>Math.max(0,Math.floor((new Date(today())-monthEnd(ym))/864000
 let UNPAID=[];const UOPEN=new Set();  // 펼친 업체 (입금 처리 후 다시 그려도 펼친 채로)
 function uTog(i){const p=UNPAID[i].p;UOPEN.has(p)?UOPEN.delete(p):UOPEN.add(p);$('u'+i).style.display=UOPEN.has(p)?'block':'none';}
 function renderUnpaid(){
-  const g={};unpaidTx().forEach(t=>{const k=pk(t.p),ym=t.d.slice(0,7);g[k]=g[k]||{p:short(t.p),sum:0,months:{}};g[k].sum+=t.g;(g[k].months[ym]=g[k].months[ym]||[]).push(t);});
+  const g={};unpaidTx().forEach(t=>{const k=pk(t.p),ym=t.d.slice(0,7);g[k]=g[k]||{p:short(t.p),sum:0,months:{}};g[k].sum+=due(t);(g[k].months[ym]=g[k].months[ym]||[]).push(t);});
   UNPAID=Object.values(g).map(x=>({...x,ms:Object.keys(x.months).sort()})).sort((a,b)=>a.ms[0].localeCompare(b.ms[0]));
   $('u-sum').textContent=`${UNPAID.length}곳 · ${man(UNPAID.reduce((s,x)=>s+x.sum,0))}`;
   const col=n=>n>=60?'var(--red)':n>=30?'#d97706':'var(--muted)';
@@ -894,16 +908,16 @@ function renderUnpaid(){
       // 달 줄: 그 달 전체 입금 (보통 월합계를 다음 달·60일에 한 번에 받음) / 아래 건별 줄: 한 건씩 입금 (2026-11-02)
       return `<div style="align-items:center;margin-top:6px;font-weight:600">
       <span style="color:${col(k)}">${m.replace('-','년 ')}월 · ${l.length}건</span>
-      <span>${won(l.reduce((s,t)=>s+t.g,0))} <button class="btn" style="background:var(--sale);color:#fff;border:none" onclick="event.stopPropagation();payMonth(${i},'${m}')">${+m.slice(5)}월 전체 입금</button> <button class="btn" style="padding:6px 8px" onclick="event.stopPropagation();cardMonth(${i},'${m}')">💳 카드</button></span></div>
+      <span>${won(l.reduce((s,t)=>s+due(t),0))} <button class="btn" style="background:var(--sale);color:#fff;border:none" onclick="event.stopPropagation();payMonth(${i},'${m}')">${+m.slice(5)}월 전체 입금</button> <button class="btn" style="padding:6px 8px" onclick="event.stopPropagation();cardMonth(${i},'${m}')">💳 카드</button></span></div>
       ${l.length>1?l.map(t=>`<div style="align-items:center;padding-left:10px;font-size:12px">
         <span>${t.d.slice(5).replace('-','/')} ${esc(t.it[0]?t.it[0][0]+(t.it.length>1?' 외':''):'')}</span>
-        <span>${won(t.g)} <button class="btn" style="padding:3px 8px;font-size:12px" onclick="event.stopPropagation();payOne(${t.id})">입금</button> <button class="btn" style="padding:3px 6px;font-size:12px" onclick="event.stopPropagation();cardTx(${t.id})">💳</button></span></div>`).join(''):''}`;}).join('')}</div>`;}).join('')||`<div class="empty">${q?'찾는 업체의 미수가 없어요':'미수 없음 👍'}</div>`;
+        <span>${(t.pa||[]).length?`<s style="color:var(--muted)">${won(t.g)}</s> `:''}${won(due(t))} <button class="btn" style="padding:3px 6px;font-size:12px" onclick="event.stopPropagation();partTx(${t.id})">💵</button> <button class="btn" style="padding:3px 8px;font-size:12px" onclick="event.stopPropagation();payOne(${t.id})">입금</button> <button class="btn" style="padding:3px 6px;font-size:12px" onclick="event.stopPropagation();cardTx(${t.id})">💳</button></span></div>`).join(''):''}`;}).join('')}</div>`;}).join('')||`<div class="empty">${q?'찾는 업체의 미수가 없어요':'미수 없음 👍'}</div>`;
 }
 
 // 한 건만 입금 처리
 async function payOne(id){
   const t=TX.find(x=>x.id===id);if(!t)return;
-  if(!await ask(`${short(t.p)} ${t.d.slice(5).replace('-','/')} ${won(t.g)}원 (VAT 포함)\n입금 완료로 바꿀까요?`))return;
+  if(!await ask(`${short(t.p)} ${t.d.slice(5).replace('-','/')} ${won(due(t))}원 (VAT 포함)\n입금 완료로 바꿀까요?`))return;
   google.script.run.withSuccessHandler(()=>{t.paid=true;render();toast('입금 처리했어요');})
     .withFailureHandler(e=>toast('실패: '+e.message)).mobileSetPaidMany([id]);
 }
@@ -912,7 +926,7 @@ async function payOne(id){
 async function cardMonth(i,m){
   const x=UNPAID[i];if(!x)return;const l=x.months[m].filter(t=>!t.inv||t.inv==='카드');
   if(!l.length)return toast('계산서 발행된 건이라 카드로 못 바꿔요');
-  const sum=l.reduce((s,t)=>s+t.g,0),skip=x.months[m].length-l.length;
+  const sum=l.reduce((s,t)=>s+due(t),0),skip=x.months[m].length-l.length;
   const date=await ask(`${x.p} ${m.replace('-','년 ')}월분 ${l.length}건\n합계 ${won(sum)}원 (VAT 포함)${skip?`\n(계산서 발행된 ${skip}건은 빼요)`:''}\n💳 카드결제로 표시할까요? (입금됨)\n\n카드 결제한 날:`,today());
   if(!date)return;busy(true,'저장 중…');
   const one=t=>new Promise((ok,no)=>google.script.run.withSuccessHandler(r=>{t.inv=r.inv;t.ca=r.cardAt;t.paid=true;ok();}).withFailureHandler(no).mobileSetCard(t.id,true,date));
@@ -923,7 +937,7 @@ async function cardMonth(i,m){
 
 // 그 업체의 그 달 미수를 한꺼번에 입금 처리
 async function payMonth(i,m){
-  const x=UNPAID[i];if(!x)return;const l=x.months[m];const sum=l.reduce((s,t)=>s+t.g,0);
+  const x=UNPAID[i];if(!x)return;const l=x.months[m];const sum=l.reduce((s,t)=>s+due(t),0);
   if(!await ask(`${x.p} ${m.replace('-','년 ')}월분 ${l.length}건\n합계 ${won(sum)}원 (VAT 포함)\n입금 완료로 바꿀까요?`))return;
   google.script.run.withSuccessHandler(()=>{l.forEach(t=>t.paid=true);render();toast(`${l.length}건 입금 처리했어요`);})
     .withFailureHandler(e=>toast('실패: '+e.message)).mobileSetPaidMany(l.map(t=>t.id));
@@ -939,9 +953,9 @@ function renderMonth(){
   const cur=today().slice(0,7),[y,m]=MV.split('-').map(Number);
   const l=TX.filter(t=>t.d.startsWith(MV)),s=l.filter(t=>t.t==='매출'),b=l.filter(t=>t.t==='매입');
   const sum=(a,k='s')=>a.reduce((x,t)=>x+t[k],0);
-  const ss=sum(s),card=sum(s.filter(t=>t.card)),un=sum(s.filter(t=>!t.card&&!t.paid),'g'),bs=sum(b);
+  const ss=sum(s),card=sum(s.filter(t=>t.card)),un=s.filter(t=>!t.card&&!t.paid).reduce((a,t)=>a+due(t),0),bs=sum(b);
   const prev=y===2026?PREV[m]:0,dp=prev?Math.round((ss-prev)/prev*100):null,pct=Math.round(ss/GOAL*100);
-  const g={};s.forEach(t=>{const k=pk(t.p);(g[k]=g[k]||{p:t.card?'카드매출':short(t.p),k,l:[],s:0,un:0}).l.push(t);g[k].s+=t.s;if(!t.card&&!t.paid)g[k].un+=t.g;});
+  const g={};s.forEach(t=>{const k=pk(t.p);(g[k]=g[k]||{p:t.card?'카드매출':short(t.p),k,l:[],s:0,un:0}).l.push(t);g[k].s+=t.s;if(!t.card&&!t.paid)g[k].un+=due(t);});
   const ps=Object.values(g).sort((a,b)=>b.s-a.s),max=ps[0]?ps[0].s:1;
   const months={};sales().forEach(t=>{const k=t.d.slice(0,7);months[k]=(months[k]||0)+t.s;});
   $('mview').innerHTML=`
@@ -992,7 +1006,7 @@ function find(){
   const all=TX.filter(t=>hasText(t.p,q)||t.it.some(i=>hasText(i[0],q)||hasText(i[1],q))||(t.wn&&String(t.wn).toLowerCase().includes(q.toLowerCase())));
   if(!all.length){$('found').innerHTML='<div class="empty">찾는 거래가 없어요</div>';return;}
   const S=l=>{const s=l.filter(t=>t.t==='매출'),b=l.filter(t=>t.t==='매입');
-    return {n:l.length,ss:s.reduce((a,t)=>a+t.s,0),sg:s.reduce((a,t)=>a+t.g,0),un:s.filter(t=>!t.card&&!t.paid).reduce((a,t)=>a+t.g,0),bs:b.reduce((a,t)=>a+t.s,0)};};
+    return {n:l.length,ss:s.reduce((a,t)=>a+t.s,0),sg:s.reduce((a,t)=>a+t.g,0),un:s.filter(t=>!t.card&&!t.paid).reduce((a,t)=>a+due(t),0),bs:b.reduce((a,t)=>a+t.s,0)};};
   const months={};all.forEach(t=>(months[t.d.slice(0,7)]=months[t.d.slice(0,7)]||[]).push(t));
   if(FM&&!months[FM])FM='';
   const list=FM?months[FM]:all, tot=S(list);
