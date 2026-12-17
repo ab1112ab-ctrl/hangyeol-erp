@@ -227,7 +227,7 @@ var qrSvg = (function () {
   };
 })();
 if (typeof module !== 'undefined') module.exports = qrSvg;
-</script><script>window.HG_VER='5ff14222e6';(function(){var last=Date.now();
+</script><script>window.HG_VER='3a01207cc1';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -392,7 +392,7 @@ function paint(p){({stmt:()=>{rList();},sign:gRender,photo:phRender,partner:ptRe
 
 // ─── 📄 거래명세서 발급 ───
 function sugP(){const q=$('s-p').value.trim();
-  const l=q?names().filter(n=>n!==q&&(hasText(short(n),q)||hasText(pk(n),pk(q)))).slice(0,10):[...new Set(TX.slice(0,80).map(t=>t.p))].slice(0,10);
+  const l=q?names().filter(n=>(hasText(short(n),q)||hasText(pk(n),pk(q)))).slice(0,10):[...new Set(TX.slice(0,80).map(t=>t.p))].slice(0,10);
   $('s-sug').innerHTML=l.map(n=>`<button class="chip" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="pickP(this.dataset.n)" data-n="${esc(n)}">${esc(n)}</button>`).join('');}
 const debP=deb(()=>{sugP();rList();});
 function pickP(n){$('s-p').value=n;$('s-sug').innerHTML='';rList();const f=$('s-items').querySelector('.n');if(f&&!f.value)f.focus();}
@@ -541,7 +541,7 @@ function phPrev(){const n=PH_NEW.length;
   document.querySelectorAll('#ph-btns .phc').forEach(s=>s.textContent=n?`(${n}/3)`:'');
   document.querySelectorAll('#ph-btns label').forEach(l=>{l.style.opacity=n>=PH_MAX?.4:1;l.style.pointerEvents=n>=PH_MAX?'none':'';});}
 function phSug(){const q=$('ph-p').value.trim();
-  const l=q?names().filter(n=>n!==q&&(hasText(short(n),q)||hasText(pk(n),pk(q)))).slice(0,10):[...new Set(TX.slice(0,80).map(t=>t.p))].slice(0,10);
+  const l=q?names().filter(n=>(hasText(short(n),q)||hasText(pk(n),pk(q)))).slice(0,10):[...new Set(TX.slice(0,80).map(t=>t.p))].slice(0,10);
   $('ph-sug').innerHTML=l.map(n=>`<button class="chip" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="$('ph-p').value=this.dataset.n;$('ph-sug').innerHTML=''" data-n="${esc(n)}">${esc(n)}</button>`).join('');}
 async function phSave(){if(BUSY)return;if(!PH_NEW.length)return toast('먼저 사진을 찍어 주세요');
   const p=$('ph-p').value.trim();if(!p)return toast('업체를 골라 주세요');
