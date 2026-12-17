@@ -163,7 +163,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='5ff14222e6';(function(){var last=Date.now();
+<script>window.HG_VER='3a01207cc1';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -492,7 +492,7 @@ function partnerNames(){if(_pnK===TX&&_pnK2===TX.length+'|'+PARTNERS.length)retu
   _pnK=TX;_pnK2=TX.length+'|'+PARTNERS.length;_pn=out;return out;}
 function sugP(){const q=$('a-p').value.trim(),box=$('a-sug');
   if(!q){box.innerHTML='';return;}
-  const qk=pk(q),hit=partnerNames().filter(n=>n!==q&&(hasText(short(n),q)||hasText(pk(n),qk))).slice(0,8);
+  const qk=pk(q),hit=partnerNames().filter(n=>(hasText(short(n),q)||hasText(pk(n),qk))).slice(0,8);
   box.innerHTML=hit.map(n=>`<button class="btn" style="margin:0 6px 6px 0;padding:8px 11px;font-size:14px" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="pickP(this.dataset.n)" data-n="${esc(n)}">${esc(n)}</button>`).join('');}
 function pickP(n){$('a-p').value=n;$('a-sug').innerHTML='';addHint();}
 
@@ -988,7 +988,7 @@ function qSug(){
   const q=$('q').value.trim(),box=$('q-sug');if(!box)return;
   const chip=(v,label)=>`<button class="btn" style="margin:0 6px 6px 0;padding:7px 11px;font-size:14px" onpointerdown="event.preventDefault();qPick(this.dataset.v)" data-v="${esc(v)}">${label}</button>`;
   if(!q){box.innerHTML='<div style="font-size:12px;color:var(--muted);margin-bottom:4px">최근 거래처</div>'+partnerNames().slice(0,12).map(n=>chip(n,esc(short(n)))).join('');return;}
-  const qk=pk(q),ps=partnerNames().filter(n=>n!==q&&(hasText(short(n),q)||hasText(pk(n),qk))).slice(0,8);  // short: '주식회사'의 ㅎㅅ에 안 걸리게
+  const qk=pk(q),ps=partnerNames().filter(n=>(hasText(short(n),q)||hasText(pk(n),qk))).slice(0,8);  // short: '주식회사'의 ㅎㅅ에 안 걸리게
   const seen=new Set(),its=[];TX.forEach(t=>t.it.forEach(i=>{const n=String(i[0]||'').trim();if(n&&!seen.has(n)&&n!==q&&hasText(n,q)&&its.length<5){seen.add(n);its.push(n);}}));
   box.innerHTML=ps.map(n=>chip(n,'🏢 '+esc(short(n)))).join('')+its.map(n=>chip(n,'🔧 '+esc(n))).join('');
 }
@@ -1056,7 +1056,7 @@ function phPrev(){const n=PH_NEW.length;
   document.querySelectorAll('#ph-btns .phc').forEach(s=>s.textContent=n?`(${n}/3)`:'');
   document.querySelectorAll('#ph-btns label').forEach(l=>{l.style.opacity=n>=PH_MAX?.4:1;l.style.pointerEvents=n>=PH_MAX?'none':'';});}
 function phSug(){const q=$('ph-p').value.trim(),box=$('ph-sug');
-  const l=q?partnerNames().filter(n=>n!==q&&(hasText(short(n),q)||hasText(pk(n),pk(q)))).slice(0,8):partnerNames().slice(0,8);
+  const l=q?partnerNames().filter(n=>(hasText(short(n),q)||hasText(pk(n),pk(q)))).slice(0,8):partnerNames().slice(0,8);
   box.innerHTML=l.map(n=>`<button class="btn" style="margin:0 6px 6px 0;padding:8px 11px;font-size:14px" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="$('ph-p').value=this.dataset.n;$('ph-sug').innerHTML=''" data-n="${esc(n)}">${esc(n)}</button>`).join('');}
 async function phSave(){if(BUSY)return;if(!PH_NEW.length)return toast('먼저 사진을 찍어 주세요');
   const p=$('ph-p').value.trim();if(!p)return toast('업체를 골라 주세요');
