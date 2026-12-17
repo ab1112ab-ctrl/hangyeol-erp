@@ -98,7 +98,7 @@ window.google={script:{run:runner(null,null)}};
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
 </script>
-<script>window.HG_VER='3a01207cc1';(function(){var last=Date.now();
+<script>window.HG_VER='9e6fad2069';(function(){var last=Date.now();
 ['pointerdown','keydown','input'].forEach(function(e){addEventListener(e,function(){last=Date.now()},true)});
 function safe(){if(Date.now()-last<60000)return false;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;
  try{if(typeof BUSY!=='undefined'&&BUSY)return false;if(typeof PH_NEW!=='undefined'&&PH_NEW.length)return false;
@@ -159,7 +159,7 @@ function fs(){const e=document.documentElement;try{const p=(e.requestFullscreen|
 // 화면 안 꺼지게 (이 화면이 앞에 있을 때만)
 // 12/7 배터리(사장님): 충전 중일 때만 화면 계속 켜 둠, 충전기 빠지면 풀어서 저절로 꺼지게
 let BAT=null;try{navigator.getBattery&&navigator.getBattery().then(b=>{BAT=b;b.addEventListener('chargingchange',keep);keep();});}catch(e){}
-const charging=()=>!BAT||BAT.charging;   // 충전 상태를 모르는 기기(PC 등)는 예전처럼 켜 둠
+const charging=()=>true;   // 12/17 사장님: 케이스 열려 있으면 충전 안 해도 벽 화면 늘 켜 둠 (케이스 닫으면 갤탭이 알아서 꺼짐). 예전: !BAT||BAT.charging
 function keep(){if(!charging()&&WL){WL.release();WL=null;}else if(charging())wake();}
 setInterval(keep,60000);
 let WL=null;async function wake(){try{if(!charging())return;if('wakeLock' in navigator&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>WL=null);}}catch(e){}}
